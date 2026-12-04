@@ -1,0 +1,268 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f3f2e9;
+  color: #192e2a;
+  font:
+    17px/1.45 system-ui,
+    sans-serif;
+}
+main {
+  max-width: 800px;
+  margin: auto;
+  padding: 0 16px 60px;
+}
+header,
+aside,
+nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+header {
+  background: #193d35;
+  color: white;
+  padding: 18px;
+  margin: 0 -16px 12px;
+  border-bottom: 5px solid #e6ab52;
+}
+header b,
+small {
+  letter-spacing: 0.06em;
+}
+aside {
+  border-bottom: 1px solid #bbb;
+  padding-bottom: 8px;
+}
+nav {
+  justify-content: flex-start;
+  margin: 12px 0 22px;
+}
+h1 {
+  font-size: clamp(34px, 7vw, 54px);
+  letter-spacing: -0.05em;
+  line-height: 1.05;
+  margin: 8px 0 24px;
+}
+h2 {
+  margin-top: 26px;
+}
+h3 {
+  font-size: 24px;
+  margin: 6px 0;
+}
+article,
+details,
+form,
+pre {
+  background: #fffef8;
+  border: 1px solid #bbc8bd;
+  border-radius: 10px;
+  padding: 16px;
+  margin: 12px 0;
+}
+details form {
+  border: 0;
+  padding: 0;
+}
+button,
+summary,
+input,
+textarea,
+select {
+  font: inherit;
+  min-height: 46px;
+}
+button,
+summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+button {
+  background: #fffef8;
+  border: 1px solid #769486;
+  border-radius: 7px;
+  color: #14362c;
+  padding: 8px 13px;
+  margin: 2px;
+}
+button[aria-current],
+button.solid,
+button[aria-pressed="true"] {
+  background: #185a46;
+  color: white;
+}
+button:disabled {
+  opacity: 0.68;
+  cursor: auto;
+}
+summary {
+  padding: 9px 0;
+}
+label {
+  display: block;
+  margin: 10px 0;
+  font-weight: 600;
+}
+input:not([type="checkbox"]),
+select,
+textarea {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #788f83;
+  border-radius: 5px;
+  background: white;
+  color: #17352a;
+}
+input[type="checkbox"] {
+  vertical-align: middle;
+  width: 22px;
+  margin-right: 12px;
+}
+fieldset {
+  min-width: 0;
+  border: 1px solid #a7b7aa;
+}
+.content {
+  padding: 0;
+  border: 0;
+}
+.steps button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 5px 0;
+}
+.map {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 4px;
+}
+.room {
+  border: 3px solid #748c81;
+  background: #eaf0e8;
+  padding: 6px;
+  text-align: center;
+}
+.room > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.side {
+  padding: 2px;
+  font-size: 14px;
+}
+.s0,
+.s4 {
+  grid-column: 1/-1;
+}
+pre {
+  white-space: pre-wrap;
+  font: inherit;
+}
+.notice:not(:empty) {
+  padding: 8px;
+  background: #f8e0a9;
+}
+a {
+  color: #15513c;
+}
+small {
+  font-size: 13px;
+  font-weight: 650;
+}
+p {
+  margin: 6px 0 12px;
+}
+
+@font-face {
+  font-family: "Nunito Sans";
+  src: url("/site/nunito-sans.font");
+  font-weight: 400 800;
+  font-display: swap;
+}
+body { background:#fafafa; color:#343030; font-family:"Nunito Sans",Arial,sans-serif }
+header { background:#fff; color:#444042; border-bottom:1px solid #ddd; padding:18px 22px }
+header b { letter-spacing:-.04em; font-size:24px }
+header b::before { content:""; display:inline-block; width:4px; height:19px; background:#d12714; margin-right:9px }
+button, input:not([type=checkbox]), select, textarea, article, details, form, pre { border-radius:0; border-color:#c6c6c6 }
+article, details, form, pre, button { background:#fff; color:#343030 }
+button[aria-current], button.solid, button[aria-pressed=true] { color:#fff; background:#b52212 }
+a { color:#ad2111 }
+button:hover:not(:disabled) { border-color:#d12714 }
+:focus-visible { outline:3px solid #b52212; outline-offset:3px }
+main.identity { max-width:1400px; padding:0 clamp(16px,4vw,68px) 48px; }
+.identity header { margin:0; padding:18px 0; background:transparent; }
+.identity-layout { display:grid; grid-template-columns:minmax(0,1.85fr) minmax(230px,0.9fr); gap:clamp(28px,5vw,80px); align-items:start; padding-top:clamp(20px,4vw,58px) }
+.project-hero { margin:0; border-bottom:1px solid #c6c6c6 }
+.project-photo { width:100%; height:clamp(280px,38vw,540px); object-fit:cover; object-position:50% 62%; display:block }
+.project-caption { display:flex; align-items:center; gap:clamp(10px,2vw,32px); justify-content:space-between; padding:22px 0 28px }
+.project-caption h1 { margin:0; font-weight:600; font-size:clamp(30px,4vw,52px); line-height:1.05; letter-spacing:-.055em }
+.project-caption a { text-decoration:none; color:#343030 }
+.project-caption a:hover { text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:5px }
+.project-caption p { font-size:clamp(12px,1.1vw,16px); margin:7px 0 0; color:#585459 }
+.collaboration { color:#767174; font-size:26px; font-weight:400 }
+.partner { width:46%; height:auto; flex-shrink:0 }
+.roster { padding-top:clamp(6px,3vw,44px) }
+.roster h2 { margin:0; font-size:clamp(26px,3.2vw,48px); line-height:1.1; letter-spacing:-.045em; font-weight:600 }
+.roster p { color:#605c60; margin:10px 0 22px; font-size:16px }
+.roster-list { margin-top:16px; border-top:1px solid #bbb }
+.roster-list button { display:flex; align-items:center; justify-content:space-between; width:100%; margin:0; border:0; border-bottom:1px solid #ccc; background:transparent; padding:14px 4px; min-height:56px; text-align:left; font-size:20px }
+.roster-list button span { color:#b52212; font-size:24px }
+.roster-list button:hover { background:#f2f2f2 }
+@media(max-width:740px) {
+ .identity-layout { display:block; padding-top:16px }
+ .project-photo { height:clamp(185px,56vw,350px) }
+ .project-caption { gap:9px; padding:16px 0 21px }
+ .project-caption > div { min-width:0 }
+ .roster { padding-top:26px }
+ .roster p { margin-bottom:14px }
+}
+
+.identity header { display:grid; grid-template-columns:1fr auto; align-items:center; row-gap:3px }
+.identity .title-credit { font-size:12px; color:#605c60; text-align:right }
+.identity .title-slogan { grid-column:1/-1; margin:0; font-size:16px }
+
+.field-bar { flex-wrap:nowrap; margin-bottom:20px; padding-block:8px }
+.field-bar strong { overflow-wrap:anywhere }
+.field-bar > strong { font-size:1rem; line-height:1.25rem; font-weight:600; text-align:right }
+.hamburger { width:48px; height:48px; flex:none; display:grid; align-content:center; justify-items:center; gap:3px; border:0; padding:0 }
+.hamburger span { display:block; width:20px; height:2px; background:currentColor }
+.field-drawer { position:fixed; inset:0 auto 0 0; width:min(310px,85vw); height:100dvh; max-height:none; margin:0; border:0; padding:18px; color:#343030 }
+.field-drawer[open] { animation:slide-in .18s ease-out }
+.field-drawer::backdrop { background:rgb(0 0 0 / 42%) }
+.drawer-title { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #ccc }
+.drawer-title button { border:0; font-size:24px }
+.field-drawer nav { display:grid; gap:4px }
+.field-drawer nav button { text-align:left; padding:12px; margin:0; border:0 }
+@keyframes slide-in { from { transform:translateX(-100%) } to { transform:translateX(0) } }
+@media(prefers-reduced-motion:reduce) { .field-drawer[open] { animation:none } }
+
+/* Compact work screens, with larger controls on field devices. */
+main:has(.field-bar) {
+  font-size: .875rem;
+  line-height: 1.25rem;
+}
+.field-bar { margin-bottom: 16px; padding-block: 4px }
+main:has(.field-bar) h1 { font-size: 1.5rem; line-height: 2rem; margin: 4px 0 16px; letter-spacing: -.025em }
+.content h2 { font-size: 1.25rem; line-height: 1.5rem; margin: 24px 0 8px }
+.content h3 { font-size: 1rem; line-height: 1.25rem; margin: 4px 0 8px }
+main:has(.field-bar) small { font-size: .75rem; line-height: 1rem; letter-spacing: .025em }
+.content :is(article, details, form, pre) { margin: 8px 0; padding: 12px 16px }
+.content details form { margin: 0; padding: 0 }
+.content p { margin: 4px 0 8px }
+.content p:empty { display: none }
+.content label { margin: 8px 0 }
+.content label > :is(input:not([type=checkbox]), textarea, select) { margin-top: 4px }
+.content :is(button, summary, input:not([type=checkbox]), select) { min-height: 36px; padding-block: 6px }
+.field-drawer { padding: 16px }
+.field-drawer nav { margin: 12px 0; gap: 4px }
+.field-drawer nav button { min-height: 36px; padding: 8px 12px }
+@media (max-width: 740px), (pointer: coarse) {
+  .content :is(button, summary, input:not([type=checkbox]), select), .field-drawer nav button { min-height: 44px }
+  .content :is(input:not([type=checkbox]), textarea, select) { font-size: 1rem }
+}

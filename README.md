@@ -1,0 +1,52 @@
+# SiteTrack
+
+A mobile-first, single-project Next.js application. The local demo uses SQLite and private files under .local on the server. Phones connected to the same server share work and poll every four seconds. The production adapter uses Neon Postgres and private Vercel Blob. This release contains a fictional fixture and schematic only.
+
+## Windows installation
+
+Install Node.js 24 LTS including npm. Download finishing-installer-app.zip. In PowerShell, from the download directory, run the following for a NEW installation. The zip contains the top-level project folder.
+
+~~~powershell
+if (Test-Path 'G:\finishing-installer-app') { throw 'Inspect existing project before extracting.' }
+Expand-Archive -LiteralPath '.\finishing-installer-app.zip' -DestinationPath 'G:\'
+Set-Location 'G:\finishing-installer-app'
+npm.cmd ci
+npm.cmd test
+npm.cmd run dev -- --hostname 127.0.0.1
+~~~
+
+Open http://127.0.0.1:3000. Select Alex. The Supervisor tab displays the local demo key. To verify the production build, stop dev with Ctrl+C, then run `npm.cmd run build` followed by `npm.cmd start -- --hostname 127.0.0.1`. Keep the credential-free demo on a trusted machine. To test the browser workflow, start a separate freshly extracted demo, set `$env:CHROME_PATH` to a local Chrome or Edge executable, set `$env:TEST_URL` to that demo URL, then run `node tests/browser.mjs` in a second shell. The browser test changes fixture state.
+
+## First shift
+
+Open Board to claim or join jobs. Open Today for the selected person's dated list. A person can change only their own participation, and only participants can change steps or blockers. Switch name changes attribution. Supervisors set the crew and date together under Assign work. The project access key opens a managed site once per device. Name selection is attribution, while the independent supervisor key unlocks management for an hour.
+
+Use Board → Punch item or extra work for field fixes, cleaning, stock movement and custom jobs. For 606–609, the A1 prototype records a room and wall side or door opening. Confirm actual site orientation before use. The location text can be edited, or entered directly for any unit. Dispatch shows planned work. Report shows current-day status including progress and blockers. Copy it for manual posting.
+
+## Plan review
+
+Open Supervisor → Plan review & task generation. Select an authorized PDF or image up to 4 MB. Save an empty draft to attach it before entering jobs. Open the attachment and transcribe confirmed work. Each draft line contains a unit, trade, title and one or more steps. Example rows:
+
+~~~text
+606 | Hardware | Laundry dummy lock | Fit lock; Check operation
+607 | Hardware | Bypass handle | Fit handle
+608 | Hardware | Strike plate | Fit plate; Check latch
+609 | Hardware | Bathroom hardware | Fit confirmed accessories
+~~~
+
+Replace, add or remove lines and save the draft again. Publish the reviewed jobs once. Publication appends jobs and preserves existing progress. Re-entering the same physical work in another draft can create duplicates. Review repeated floor coverage manually. The suffix mapping and unit layout dictionary are separate site data in lib/site.mjs.
+
+## Managed setup and migration
+
+1. In an authorized Vercel project select Storage or Marketplace → Neon Postgres and connect the intended database branch. Check plan costs before accepting. Set DATABASE_URL to that branch's pooled connection string in the intended Vercel environment. Use an isolated branch for previews.
+2. In that branch's Neon SQL Editor execute the complete migration.sql from the archive. It creates a single versioned project row schema and is safe to rerun. First access initializes an empty task board with one roster entry, Supervisor. No demo data or files are imported. Initialize project name, people, dates and reviewed jobs in the UI.
+3. In Vercel Storage connect a **private** Blob store to the same environment. Ensure BLOB_READ_WRITE_TOKEN is present. Project and supervisor keys must be different, high-entropy secrets. Set SITE_KEY and SUPERVISOR_KEY on the server, and SITE_TIMEZONE to the project's IANA timezone before the first request (default UTC). Do not prefix these variables with NEXT_PUBLIC_. Keep .env.local private. Use separate secrets and storage for preview and production.
+4. For a local managed rehearsal, copy .env.example to .env.local, fill the four secrets and timezone for a disposable project, execute the SQL, restart Next, enter the project key and select Supervisor. Check a two-device assignment, shared progress, an authorized small synthetic upload/download and the daily report. Local secret cookies use HTTP on loopback. Hosted cookies require HTTPS.
+5. For a later authorized deployment choose the Next.js framework preset, Node 24.x, npm ci and npm run build. No deployment, database provisioning or publication is part of installation. Production project data survives builds in Neon and Blob. Back up both services together. The local demo and managed project are separate. To move a local demo between computers, stop the server and copy its entire .local directory privately alongside the source.
+
+## Scope and checks
+
+The project is sized for one crew. Writes use a revision guard to reject concurrent stale edits. Polling requires connectivity. The report is a current-day view, not a historical snapshot. The prototype supports manually reviewed unit work, with free-text extra-work locations for common areas. CAD tracing, door-schedule matching, automatic quantity takeoff, bulk multi-floor replication, per-unit geometry editing and background offline sync remain outside this build. Large files need a future direct-upload workflow. Roster names provide attribution, not verified personal identity. Do not give the supervisor key to general staff. Keep a separate browser profile for supervision on a shared device.
+
+Setup references: [Next.js installation](https://nextjs.org/docs/app/getting-started/installation), [Neon on Vercel](https://neon.com/docs/guides/vercel-overview), [private Vercel Blob](https://vercel.com/docs/vercel-blob/private-storage).
+
