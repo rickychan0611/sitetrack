@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { seed, apply, section, layouts, report, day } from "../lib/site.mjs";
+import { seed, apply, section, layouts, report, day, status, carried, taskStatuses } from "../lib/site.mjs";
 test("section suffixes and layout are independent", () => {
   assert.deepEqual(
     Array.from({ length: 16 }, (_, i) => section(String(601 + i))),
@@ -79,7 +79,73 @@ test("date boundaries, separate extras and blocked work", () => {
     "Jo",
     false,
   );
-  assert.match(report(s), /Blocked.*Missing stock/);
-  assert.match(report(s), /Section B \/ Extra/);
+  assert.doesNotMatch(report(s), /Missing stock/);
+  assert.match(report(s), /No completed work recorded/);
   assert.equal(s.tasks.filter((t) => t.kind === "Install").length, 4);
+});
+
+test("all supervisor statuses preserve steps, blockers and crew until automatic status resumes", () => {
+  const s = seed(true, "UTC", false), task = s.tasks[0];
+  task.steps[0].done = true;
+  task.crew.push("Jo");
+  task.block = { note: "Inspect finish", photo: "" };
+  const original = structuredClone(task);
+  for (const state of taskStatuses) {
+    const action = { op: "supervisorStatus", id: task.id, state };
+    assert.throws(() => apply(s, action, "Alex", false), /Supervisor access/);
+    apply(s, action, "Alex", true);
+    const count = s.events.length;
+    apply(s, action, "Alex", true);
+    assert.equal(s.events.length, count);
+    assert.equal(status(task), state);
+    assert.equal(report(s).includes("- Entry casing"), state === "Completed");
+    assert.equal(carried(task, "2099-01-01"), state !== "Completed");
+  }
+  apply(s, { op: "supervisorStatus", id: task.id, state: null }, "Alex", true);
+  assert.deepEqual(task, original);
+  assert.equal(status(task), "Blocked");
+  assert.throws(() => apply(s, { op: "supervisorStatus", id: task.id, state: "Other" }, "Alex", true));
+});
+
+test("daily log separates dated assignments from completed jobs and subitems", () => {
+  const s = seed(true, "UTC", false);
+  const [multi, single, open, old] = s.tasks;
+  const today = "2030-06-02", yesterday = "2030-06-01";
+  multi.when = single.when = open.when = today;
+  old.when = yesterday;
+  old.crew = ["Sam"];
+  const set = (task, op, args, on = today) => apply(s, { id: task.id, op, ...args }, "Alex", true, new Date(on + "T12:00Z"));
+  set(old, "supervisorStatus", { state: "Completed" }, yesterday);
+  set(multi, "step", { index: 0, done: true });
+  set(open, "supervisorStatus", { state: "Completed", worker: "Sam" });
+  const partial = report(s, today);
+  assert.match(partial, /On-site personnel: Alex, Jo\n/);
+  assert.match(partial, /Entry casing — Fit casing/);
+  assert.match(partial, /Window sill \(Unit 608\)/);
+  assert.doesNotMatch(partial, /Sam|Bypass handle|Baseboard|Finish joints/);
+  assert.doesNotMatch(partial.split("\n").slice(4).join("\n"), /Alex|Jo/);
+  set(multi, "step", { index: 1, done: true });
+  assert.equal(report(s, today).match(/- Entry casing/g).length, 1);
+  assert.doesNotMatch(report(s, today), /Fit casing|Finish joints/);
+  set(open, "supervisorStatus", { state: "Unassigned" });
+  set(multi, "block", { note: "Inspection" });
+  assert.match(report(s, today), /No completed work recorded/);
+  assert.match(report(s, yesterday), /Baseboard \(Unit 609\)/);
+});
+
+test("later crew changes and reopening preserve the prior day's report", () => {
+  const s = seed(true, "America/Vancouver", false);
+  const task = s.tasks[0];
+  task.when = "2030-03-10";
+  const edit = (op, args, time) => apply(s, {id: task.id, op, ...args}, "Alex", true, new Date(time));
+  edit("step", {index: 0, done: true}, "2030-03-11T06:58Z");
+  edit("step", {index: 1, done: true}, "2030-03-11T06:59Z");
+  const closed = report(s, "2030-03-10");
+  assert.match(closed, /Sunday, March 10, 2030/);
+  assert.match(closed, /On-site personnel: Alex\n/);
+  assert.match(closed, /- Entry casing \(Unit 606\)/);
+  edit("step", {index: 1, done: false}, "2030-03-11T07:01Z");
+  edit("dispatch", {when: "2030-03-11", crew: ["Sam"]}, "2030-03-11T07:02Z");
+  assert.equal(report(s, "2030-03-10"), closed);
+  assert.match(report(s, "2030-03-11"), /On-site personnel: Sam\n\nNo completed work recorded/);
 });

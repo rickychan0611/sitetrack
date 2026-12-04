@@ -18,6 +18,10 @@ import {
   metalOf,
   bathHwOf,
   report,
+  shiftDay,
+  formatSiteDay,
+  taskStatuses,
+  automaticStatus,
   day,
 } from "../lib/site.mjs";
 const tabs = ["Today", "Board", "Materials", "Add", "Dispatch", "Report", "Supervisor"];
@@ -101,11 +105,11 @@ function Job({ t, actor, act }) {
         </p>
       )}
       <p>
-        {status(t)} · {t.crew.join(", ") || "Open to claim"} · {t.when}
+        {status(t)}{t.statusOverride && " (Supervisor override)"} · {t.crew.join(", ") || "Open to claim"} · {t.when}
       </p>
-      {t.block && (
+      {status(t) === "Blocked" && (
         <p role="status">
-          Blocked · {t.block.note} <FileLink name={t.block.photo} />
+          Blocked · {t.statusOverride?.reason || t.block?.note || "No reason recorded"} <FileLink name={t.block?.photo} />
         </p>
       )}
       <FileLink name={t.photo} />
@@ -114,7 +118,7 @@ function Job({ t, actor, act }) {
           <div key={i} className={"step" + ((x.rejectedBy || []).includes(actor) ? " rejected" : "")}>
             <button
               className="step-check"
-              disabled={!mine || (!!t.block && !x.done)}
+              disabled={!mine || (status(t) === "Blocked" && !x.done)}
               aria-pressed={x.done}
               onClick={() =>
                 act({ op: "step", id: t.id, index: i, done: !x.done })
@@ -215,6 +219,7 @@ function MapPick({ set }) {
 }
 const OTHER = "Punch & extra work";
 function progress(list) {
+  if (list.some((t) => t.statusOverride)) return list.filter((t) => status(t) === "Completed").length + "/" + list.length + " jobs complete";
   const steps = list.flatMap((t) => t.steps);
   return steps.length ? steps.filter((x) => x.done).length + "/" + steps.length : "";
 }
@@ -224,7 +229,7 @@ function unitState(list) {
   if (st.includes("Blocked")) return "Blocked";
   if (st.every((x) => x === "Completed")) return "Completed";
   if (st.some((x) => x === "In progress" || x === "Completed")) return "In progress";
-  return st.includes("Assigned") ? "Assigned" : "Open";
+  return st.includes("Assigned") ? "Assigned" : "Unassigned";
 }
 const unitsOn = (f, sec) =>
   Object.entries(sections)
@@ -387,7 +392,48 @@ function Takeoff({ s, admin, act, open }) {
     </>
   );
 }
-function UnitDetail({ s, u, c, jobs, onPick }) {
+function SupervisorTask({ task, staff, act, onPick }) {
+  const override = task.statusOverride;
+  const [value, setValue] = useState(override?.state || "");
+  const [worker, setWorker] = useState(override?.worker || "");
+  const [reason, setReason] = useState(override?.reason || "");
+  const [saving, setSaving] = useState(false);
+  async function save() {
+    setSaving(true);
+    try {
+      await act({ op: "supervisorStatus", id: task.id, state: value || null,
+        worker: value === "Completed" ? worker : "", reason: value === "Blocked" ? reason : "" });
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <fieldset className="supervisor-task">
+      <legend>{task.title}</legend>
+      <span>{status(task)} · {override ? "Supervisor override" : "Automatic"}</span>
+      <span>Crew · {task.crew.join(", ") || "Nobody assigned"}</span>
+      <label>Task status
+        <select value={value} onChange={(e) => setValue(e.target.value)}>
+          <option value="">Use automatic status ({automaticStatus(task)})</option>
+          {taskStatuses.map((state) => <option key={state}>{state}</option>)}
+        </select>
+      </label>
+      {value === "Completed" && <label>Actual worker (optional)
+        <select value={worker} onChange={(e) => setWorker(e.target.value)}>
+          <option value="">Unspecified</option>
+          {staff.map((name) => <option key={name}>{name}</option>)}
+        </select>
+      </label>}
+      {value === "Blocked" && <label>Reason (optional)
+        <input maxLength={500} value={reason} placeholder={task.block?.note || ""} onChange={(e) => setReason(e.target.value)} />
+      </label>}
+      <button type="button" disabled={saving} onClick={save}>Save status</button>
+      <button type="button" onClick={() => onPick(task)}>Edit assignment</button>
+    </fieldset>
+  );
+}
+
+function UnitDetail({ s, u, c, jobs, onPick, act }) {
   const sp = specsOf(s)[unitType(u)];
   if (!sp) return null;
   const doors = doorTypes.filter((t) => sp.doors[t.key]);
@@ -396,7 +442,7 @@ function UnitDetail({ s, u, c, jobs, onPick }) {
       ...x,
       task: t,
       crew: t.crew.filter((n) => !(x.rejectedBy || []).includes(n)),
-      block: t.block,
+      block: status(t) === "Blocked",
       name:
         [t.title, t.location].filter(Boolean).join(" · ") +
         (t.steps.length > 1 ? " — " + x.label : ""),
@@ -441,6 +487,9 @@ function UnitDetail({ s, u, c, jobs, onPick }) {
     rows = steps.map((x, i) => ({ key: i, label: x.name, qty: "", step: (used.add(x), x) }));
   const extra = steps.filter((x) => !used.has(x));
   return (
+    <>
+    {!onPick && jobs.filter((t) => t.statusOverride).map((t) => <p key={t.id}>{t.title} · {status(t)} (Supervisor override)</p>)}
+    {onPick && jobs.map((task) => <SupervisorTask key={JSON.stringify([task.id, task.statusOverride])} task={task} staff={s.staff} act={act} onPick={onPick} />)}
     <ul className="ss-items">
       {[...rows, ...extra.map((x, i) => ({ key: "x" + i, label: x.name, qty: "", step: x }))].map((r) => (
         <li
@@ -454,12 +503,12 @@ function UnitDetail({ s, u, c, jobs, onPick }) {
           <span className="ss-item-state">
             {r.step &&
               (r.step.done ? (
-                <span className="ss-done">DONE ✓</span>
+                <span className="ss-done">{r.step.task.statusOverride ? "Step checked ✓" : "DONE ✓"}</span>
               ) : r.step.block ? (
                 <span className="ss-blk">Blocked</span>
               ) : r.step.task && carried(r.step.task, day(new Date())) ? (
                 <span className="ss-late-txt">Not done</span>
-              ) : r.step.crew.length > 0 ? (
+              ) : !r.step.task.statusOverride && r.step.crew.length > 0 ? (
                 <span className="ss-wip">In progress</span>
               ) : null)}
           </span>
@@ -471,6 +520,7 @@ function UnitDetail({ s, u, c, jobs, onPick }) {
         </li>
       ))}
     </ul>
+    </>
   );
 }
 // Mock-up dates until real schedules are entered: floors run 6 → 1,
@@ -781,7 +831,7 @@ const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filt
                                     <span className={"ss-state ss-" + state.replace(/\s/g, "-").toLowerCase()}>
                                       {state} {progress(uJobs) && "· " + progress(uJobs)}
                                     </span>
-                                  </>}>{() => <UnitDetail s={s} u={u} c={c} jobs={uJobs} onPick={assign ? setPick : undefined} />}
+                                  </>}>{() => <UnitDetail act={act} s={s} u={u} c={c} jobs={uJobs} onPick={assign ? setPick : undefined} />}
                                 </Fold>
                               </li>
                             );
@@ -806,7 +856,7 @@ const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filt
             <span>Site-wide</span>
             <small>{site.length} jobs</small>
           </summary>
-          {site.map(card)}
+          {site.map((task) => <div key={task.id}>{assign && <SupervisorTask task={task} staff={s.staff} act={act} onPick={setPick} />}{card(task)}</div>)}
         </details>
       )}
     </div>
@@ -1012,7 +1062,7 @@ function Admin({ s, act, today, actor, card }) {
       </div>
       <details open>
         <summary>
-          Assign work<small>Open a unit and tap an item to choose who does that job</small>
+          Assign work<small>Open a unit to update task status or change its crew</small>
         </summary>
         <div className="admin-assign">
           <SiteStatus s={s} admin act={act} jobs={s.tasks} match={matchAll} card={card} filtering={false} assign />
@@ -1137,6 +1187,8 @@ export default function Page() {
   const [data, D] = useState(null),
     [actor, A] = useState(""),
     [tab, T] = useState("Today"),
+    [reportDay, setReportDay] = useState(""),
+    [copyFeedback, setCopyFeedback] = useState(null),
     [filter, F] = useState(""),
     [msg, M] = useState(""),
     [busy, B] = useState(false);
@@ -1218,8 +1270,11 @@ export default function Page() {
     today = s && day(new Date(), s.tz),
     who = actor;
   const jobs = s?.tasks || [],
-    daily = jobs.filter((t) => t.when === today || carried(t, today)),
+    updatedToday = new Set(s?.events.filter((e) => e.op === "supervisorStatus" && e.day === today).map((e) => e.id)),
+    daily = jobs.filter((t) => t.when === today || carried(t, today) || updatedToday.has(t.id)),
     card = (t) => <Job key={t.id} t={t} actor={actor} act={act} />;
+  const selectedDay = reportDay || today;
+  const dailyLog = tab === "Report" && s ? report(s, selectedDay) : "";
   const match = (t) =>
     [
       t.title,
@@ -1354,31 +1409,45 @@ export default function Page() {
             )}
             {tab === "Report" && (
               <>
-                <pre>{report(s, today)}</pre>
+                <div className="log-navigation">
+                  <button type="button" aria-label="Previous day" onClick={() => setReportDay(shiftDay(selectedDay, -1))}>←</button>
+                  <strong>{formatSiteDay(selectedDay)}</strong>
+                  <button type="button" aria-label="Next day" disabled={selectedDay >= today}
+                    onClick={() => setReportDay(shiftDay(selectedDay, 1))}>→</button>
+                </div>
+                <div className="log-actions">
                 <button
                   onClick={async () => {
                     try {
-                      await navigator.clipboard.writeText(report(s, today));
-                      M("Report copied");
+                      await navigator.clipboard.writeText(dailyLog);
+                      setCopyFeedback({ log: dailyLog, message: "Report copied" });
                     } catch {
-                      M("Select the report text and copy it manually.");
+                      setCopyFeedback({ log: dailyLog, message: "Select the report text and copy it manually." });
                     }
                   }}
                 >
                   Copy report
                 </button>
-                <details>
-                  <summary>Activity log</summary>
-                  {s.events
-                    .slice(-100)
-                    .reverse()
-                    .map((e, i) => (
-                      <p key={i}>
-                        {e.at} · {e.actor} · {e.op} ·{" "}
-                        {jobs.find((t) => t.id === e.id)?.title} {e.detail}
-                      </p>
-                    ))}
-                </details>
+                {typeof navigator.share === "function" && <button type="button" onClick={async () => {
+                  try {
+                    await navigator.share({ text: dailyLog });
+                  } catch (error) {
+                    if (error.name !== "AbortError")
+                      setCopyFeedback({ log: dailyLog, message: "Sharing unavailable. Use Copy report." });
+                  }
+                }}>Share</button>}
+                </div>
+                <span role="status">{copyFeedback?.log === dailyLog ? copyFeedback.message : ""}</span>
+                <label>Report date
+                  <input type="date" max={today} value={selectedDay} onChange={(e) => {
+                    if (e.target.validity.valid && e.target.value <= today) setReportDay(e.target.value);
+                  }} />
+                </label>
+                {selectedDay !== today && <button type="button" onClick={() => setReportDay("")}>Today</button>}
+                {selectedDay < today && (!s.reportHistorySince || selectedDay < s.reportHistorySince) &&
+                  <p>Historical assignments and progress are based on surviving project records.</p>}
+                <pre>{dailyLog}</pre>
+
               </>
             )}
             {tab === "Supervisor" &&
