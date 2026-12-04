@@ -24,6 +24,7 @@ import {
   automaticStatus,
   day,
   workOn,
+  upkeepOf,
 } from "../lib/site.mjs";
 const tabs = ["Today", "Board", "Materials", "Add", "Dispatch", "Report", "Supervisor"];
 const menuLabels = {
@@ -1132,6 +1133,71 @@ function BathHwEditor({ items, admin, act }) {
   );
 }
 
+// Report page: cleaning & maintenance lines that go on this day's log.
+function UpkeepCard({ s, on, actor, admin, act }) {
+  const [text, setText] = useState("");
+  const notes = s.upkeepNotes?.[on] || [];
+  const everyday = upkeepOf(s);
+  return (
+    <section className="upkeep-card" aria-label="Site cleaning and maintenance">
+      <h2>Site Cleaning &amp; Maintenance</h2>
+      <ul className="upkeep-list">
+        {everyday.map((x, i) => (
+          <li key={"e" + i}><span>{x}</span><small>Every day</small></li>
+        ))}
+        {notes.map((n, i) => (
+          <li key={"n" + i}>
+            <span>{n.text}</span>
+            <small>{n.by}</small>
+            {(admin || n.by === actor) && (
+              <button type="button" className="danger" onClick={() => act({ op: "upkeepNoteRemove", on, index: i })}>Remove</button>
+            )}
+          </li>
+        ))}
+        {!everyday.length && !notes.length && <li className="upkeep-empty">Nothing logged for this day.</li>}
+      </ul>
+      <form
+        className="upkeep-add"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!text.trim()) return;
+          if (await act({ op: "upkeepNote", on, text: text.trim() })) setText("");
+        }}
+      >
+        <input aria-label="Add a cleaning or maintenance note" placeholder="e.g. Swept hallway on floor 6" maxLength={120}
+          value={text} onChange={(e) => setText(e.target.value)} />
+        <button type="submit" className="solid" disabled={!text.trim()}>Add</button>
+      </form>
+      <p className="upkeep-help">Notes added here go on {formatSiteDay(on)} only. Supervisors set the everyday items in Supervisor controls.</p>
+    </section>
+  );
+}
+// Supervisor: the cleaning & maintenance items printed on every day's log.
+function UpkeepEditor({ items, act }) {
+  const [rows, R] = useState(items);
+  useEffect(() => R(items), [JSON.stringify(items)]);
+  return (
+    <form
+      className="upkeep-editor"
+      onSubmit={(e) => {
+        e.preventDefault();
+        act({ op: "upkeep", items: rows.filter((x) => x.trim()) });
+      }}
+    >
+      {rows.map((x, i) => (
+        <div key={i} className="upkeep-row">
+          <input aria-label={"Everyday item " + (i + 1)} value={x} maxLength={120}
+            onChange={(e) => R(rows.map((r, j) => (j === i ? e.target.value : r)))} />
+          <button type="button" className="danger" onClick={() => R(rows.filter((_, j) => j !== i))}>Remove</button>
+        </div>
+      ))}
+      <div className="upkeep-actions">
+        <button type="button" onClick={() => R([...rows, ""])}>＋ Add item</button>
+        <button type="submit" className="solid">Save everyday items</button>
+      </div>
+    </form>
+  );
+}
 function AddWork({ act, open }) {
   const [kind, K] = useState("Punch"),
     [unit, U] = useState(""),
@@ -1267,6 +1333,12 @@ function Admin({ s, act, today, actor, card }) {
           <DayNav on={tableDay} today={today} set={setTableDay} label="Day shown for one-day tasks" />
           <SiteStatus s={s} admin act={act} jobs={s.tasks} match={matchAll} card={card} filtering={false} assign on={tableDay} />
         </div>
+      </details>
+      <details>
+        <summary>
+          Daily log · Site Cleaning &amp; Maintenance<small>Items that go on every day's report: {upkeepOf(s).join(" · ") || "none"}</small>
+        </summary>
+        <UpkeepEditor items={upkeepOf(s)} act={act} />
       </details>
       <details>
         <summary>
@@ -1664,6 +1736,7 @@ export default function Page() {
                 {selectedDay < today && (!s.reportHistorySince || selectedDay < s.reportHistorySince) &&
                   <p>Historical assignments and progress are based on surviving project records.</p>}
                 <pre>{dailyLog}</pre>
+                <UpkeepCard s={s} on={selectedDay} actor={actor} admin={data.admin} act={act} />
 
               </>
             )}

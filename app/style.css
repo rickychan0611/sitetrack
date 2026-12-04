@@ -687,3 +687,24 @@ input[type=date]::-webkit-datetime-edit { padding: 0 }
 .date-input:has(input:disabled) .date-face { color: #8a8a8a; background: #f7f7f7; border-color: #e3e3e3 }
 html body .date-input input[type=date] { position: absolute !important; inset: 0 !important; display: block !important; width: 100% !important; height: 100% !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; opacity: 0 !important; border: 0 !important; cursor: pointer }
 @media (max-width: 740px), (pointer: coarse) { .date-face { min-height: 44px; font-size: 16px } }
+
+/* Site Cleaning & Maintenance (Report page + Supervisor) */
+main:has(.field-bar) .content .upkeep-card { margin: 0 0 12px; padding: 16px; background: #fff; border: 1px solid #e3e3e3; border-radius: 12px; box-shadow: 0 1px 0 rgba(26,26,26,.07) }
+main:has(.field-bar) .content .upkeep-card h2 { margin: 0 0 8px; font-size: 14px; line-height: 20px; font-weight: 650 }
+.upkeep-list { list-style: none; margin: 0 0 12px; padding: 0 }
+.upkeep-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 0; border-top: 1px solid #f1f1f1; font-size: 13px }
+.upkeep-list li:first-child { border-top: 0 }
+.upkeep-list li > span { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere }
+.upkeep-list small { padding: 2px 8px; font-size: 12px; font-weight: 550; color: #616161; background: #f1f1f1; border-radius: 8px; letter-spacing: 0 }
+.upkeep-empty { color: #616161 }
+main:has(.field-bar) .content .upkeep-list button { min-height: 28px; margin: 0; padding: 2px 10px; font-size: 12px }
+main:has(.field-bar) .content .upkeep-add { display: flex; gap: 8px; margin: 0; padding: 0; border: 0; box-shadow: none; background: none }
+main:has(.field-bar) .content .upkeep-add input { flex: 1; min-width: 0 }
+main:has(.field-bar) .content .upkeep-add button { flex: none; margin: 0 }
+main:has(.field-bar) .content .upkeep-help { margin: 8px 0 0; font-size: 12px; color: #616161 }
+main:has(.field-bar) .content .admin > details > form.upkeep-editor { display: grid; gap: 8px; padding: 12px 16px 16px }
+.upkeep-row { display: flex; gap: 8px; min-width: 0 }
+main:has(.field-bar) .content .upkeep-row input { flex: 1; min-width: 0; margin: 0 }
+main:has(.field-bar) .content .upkeep-row button { flex: none; margin: 0 }
+.upkeep-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px }
+main:has(.field-bar) .content .upkeep-actions button { margin: 0 }

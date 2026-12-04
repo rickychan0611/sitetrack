@@ -189,3 +189,17 @@ test("a person's day view shows that day's assignments and their completed steps
   assert.equal(d2.facts.state, "Completed");
   assert.equal(workOn(s, "Alex", "2030-06-03").some((x) => x.task === t), false);
 });
+
+test("site cleaning & maintenance appears on every day's log", () => {
+  const s = seed(true, "UTC", false);
+  const at = (d) => new Date(d + "T18:00Z");
+  for (const d of ["2030-07-01", "2030-07-02"])
+    assert.match(report(s, d), /\n\n\d+\. Site Cleaning & Maintenance\n- Cleaned saw room\.$/);
+  apply(s, { op: "upkeepNote", on: "2030-07-02", text: "Swept floor 6 hallway" }, "Jo", false, at("2030-07-02"));
+  assert.match(report(s, "2030-07-02"), /- Cleaned saw room\.\n- Swept floor 6 hallway$/);
+  assert.doesNotMatch(report(s, "2030-07-01"), /Swept/);
+  assert.throws(() => apply(s, { op: "upkeep", items: [] }, "Jo", false, at("2030-07-02")), /Supervisor/);
+  assert.throws(() => apply(s, { op: "upkeepNoteRemove", on: "2030-07-02", index: 0 }, "Sam", false, at("2030-07-02")));
+  apply(s, { op: "upkeep", items: ["Cleaned saw room.", "Emptied bins."] }, "Alex", true, at("2030-07-02"));
+  assert.match(report(s, "2030-07-01"), /- Cleaned saw room\.\n- Emptied bins\.$/);
+});
