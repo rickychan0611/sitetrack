@@ -120,7 +120,7 @@ function useOpenJob(id) {
 }
 // Card header: big task title on the left, unit number + small section letter on the right.
 function JobHead({ t, open, toggle, meta }) {
-  const num = t.unit || (t.oneDay || t.common ? "Fl " + t.floor : "Site");
+  const num = t.unit || (t.oneDay || t.common ? "Lv " + t.floor : "Site");
   const letter = t.unit ? section(t.unit) : t.oneDay ? t.section : "";
   return (
     <button type="button" className="job-toggle" aria-expanded={open} onClick={toggle}>
@@ -705,7 +705,7 @@ function DatesModal({ d, act, close }) {
         <header>
           <div>
             <strong>Schedule · {d.c}</strong>
-            <small>Floor {d.f} · {d.sec ? "Section " + d.sec : "common areas"}</small>
+            <small>Level {d.f} · {d.sec ? "Section " + d.sec : "common areas"}</small>
           </div>
           <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
         </header>
@@ -763,7 +763,7 @@ function CategoryAssignModal({ d, staff, act, close }) {
         <header>
           <div>
             <strong>Assign · {d.floorLevel || d.units.length > 1 ? d.c : "Unit " + d.units[0] + " · " + d.c}</strong>
-            <small>Floor {d.f} · {d.floorLevel ? "common areas, all metal doors" : "Section " + d.sec + " · " + (d.units.length > 1 ? "units " + d.units.join(", ") : "Unit " + d.units[0])}</small>
+            <small>Level {d.f} · {d.floorLevel ? "common areas, all metal doors" : "Section " + d.sec + " · " + (d.units.length > 1 ? "units " + d.units.join(", ") : "Unit " + d.units[0])}</small>
           </div>
           <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
         </header>
@@ -787,7 +787,7 @@ function CategoryAssignModal({ d, staff, act, close }) {
             Or pick any date
             <DateInput required value={when} onChange={(e) => W(e.target.value)} />
           </label>
-          <p className="assign-note">{d.floorLevel ? "Ticked people are put on every metal door on this floor. Unticked people are taken off." : d.units.length > 1 ? "Ticked people are put on every unit and item in this category. Unticked people are taken off." : "Ticked people are put on every item in this unit. Unticked people are taken off."}</p>
+          <p className="assign-note">{d.floorLevel ? "Ticked people are put on every metal door on this level. Unticked people are taken off." : d.units.length > 1 ? "Ticked people are put on every unit and item in this category. Unticked people are taken off." : "Ticked people are put on every item in this unit. Unticked people are taken off."}</p>
         </div>
         <footer>
           <button type="button" onClick={() => ref.current.close()}>Cancel</button>
@@ -822,7 +822,7 @@ function OneDayModal({ d, staff, act, close }) {
         <header>
           <div>
             <strong>{d.id ? "Edit one-day task" : d.again ? "Schedule again" : "Add one-day task"}</strong>
-            <small>Floor {d.f} · Section {d.sec}</small>
+            <small>Level {d.f} · Section {d.sec}</small>
           </div>
           <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
         </header>
@@ -989,7 +989,7 @@ const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filt
         if (filtering && !fJobs.length && !fOne.length) return null;
         return (
           <Fold key={f} className="ss-floor" open={filtering} summary={<>
-              <span className="ss-title">Floor {f}<Late n={late(fJobs)} /></span>
+              <span className="ss-title">Level {f}<Late n={late(fJobs)} /></span>
               <small>{fJobs.length ? progress(fJobs) || fJobs.length + " jobs" : "No work yet"}</small>
             </>}>{() => (<>
             {Object.entries(sections).map(([sec, suffixes]) => {
@@ -1234,7 +1234,7 @@ function UpkeepCard({ s, on, actor, admin, act }) {
           if (await act({ op: "upkeepNote", on, text: text.trim() })) setText("");
         }}
       >
-        <input aria-label="Add a cleaning or maintenance note" placeholder="e.g. Swept hallway on floor 6" maxLength={120}
+        <input aria-label="Add a cleaning or maintenance note" placeholder="e.g. Swept hallway on level 6" maxLength={120}
           value={text} onChange={(e) => setText(e.target.value)} />
         <button type="submit" className="solid" disabled={!text.trim()}>Add</button>
       </form>
@@ -1244,60 +1244,66 @@ function UpkeepCard({ s, on, actor, admin, act }) {
 }
 // Supervisor: who is assigned what on the chosen day.
 const unitTag = (t) => {
-  const num = t.unit || (t.oneDay || t.common ? "Fl " + t.floor : "Site");
+  const num = t.unit || (t.oneDay || t.common ? "Lv " + t.floor : "Site");
   const letter = t.unit ? section(t.unit) : t.oneDay ? t.section : "";
   return <span className="tag-unit">{num}{letter && <small>/{letter}</small>}</span>;
 };
 function DaySummary({ s, on, today }) {
-  const { people, open } = assignedOn(s, on, today);
-  const rows = Object.entries(people);
-  const jobs = new Set([...rows.flatMap(([, xs]) => xs), ...open].map((x) => x.task.id)).size;
+  const { people } = assignedOn(s, on, today);
+  // Only people with work that day.
+  const rows = Object.entries(people).filter(([, xs]) => xs.length);
+  const jobs = new Set(rows.flatMap(([, xs]) => xs).map((x) => x.task.id)).size;
   const done = (xs) => xs.filter((x) => x.state === "Completed").length;
-  const working = rows.filter(([, xs]) => xs.length).length;
-  const list = (xs) => (
-    <ul className="day-assign-jobs">
-      {xs.map((x) => (
-        <li key={x.task.id}>
-          {unitTag(x.task)}
-          <span className="day-assign-title">{x.task.title}{x.task.oneDay && <small> · one-day</small>}</span>
-          <span className="day-assign-state">
-            {x.carried && <i className="ss-late" title="Carried over" />}
-            <span className={"ss-state ss-" + slug(x.state)}>{x.state}</span>
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
+  // One line per section (or per level for common-area work).
+  const lines = (xs) => {
+    const groups = new Map();
+    for (const x of xs) {
+      const t = x.task;
+      const lv = t.unit ? floor(t.unit) : t.floor || "";
+      const sec = t.unit ? section(t.unit) : t.oneDay ? t.section : "";
+      const key = lv + "/" + sec;
+      if (!groups.has(key)) groups.set(key, { lv, sec, items: new Map(), list: [] });
+      const g = groups.get(key);
+      g.list.push(x);
+      const name = t.oneDay ? t.title : t.category || t.title;
+      if (!g.items.has(name)) g.items.set(name, []);
+      if (t.unit) g.items.get(name).push(t.unit);
+    }
+    return [...groups.values()].sort((a, b) => b.lv.localeCompare(a.lv) || a.sec.localeCompare(b.sec));
+  };
   return (
     <section className="day-assign" aria-label="Daily assign summary">
       <div className="day-assign-head">
         <strong>Daily assign summary</strong>
-        <small>{jobs} jobs · {working} of {rows.length} people working{open.length ? " · " + open.length + " unassigned" : ""}</small>
+        <small>{jobs} jobs · {rows.length} {rows.length === 1 ? "person" : "people"} working</small>
       </div>
-      <ul className="day-assign-people">
-        {rows.map(([name, xs]) => (
-          <li key={name}>
-            <details>
-              <summary>
-                <span className="ss-person"><i style={{ background: dot(name) }} />{name}</span>
-                <span className="day-assign-count">{xs.length ? xs.length + " job" + (xs.length > 1 ? "s" : "") + " · " + done(xs) + " done" : "Nothing assigned"}</span>
-              </summary>
-              {xs.length ? list(xs) : <p className="ss-note">Free on this day.</p>}
-            </details>
-          </li>
-        ))}
-        {open.length > 0 && (
-          <li>
-            <details>
-              <summary>
-                <span className="ss-person"><i style={{ background: "#b5b5b5" }} />Unassigned</span>
-                <span className="day-assign-count">{open.length} job{open.length > 1 ? "s" : ""}</span>
-              </summary>
-              {list(open)}
-            </details>
-          </li>
-        )}
-      </ul>
+      {rows.length ? (
+        <ul className="day-assign-people">
+          {rows.map(([name, xs]) => (
+            <li key={name}>
+              <details open>
+                <summary>
+                  <span className="ss-person"><i style={{ background: dot(name) }} />{name}</span>
+                  <span className="day-assign-count">{xs.length} job{xs.length > 1 ? "s" : ""} · {done(xs)} done</span>
+                </summary>
+                <ul className="day-assign-lines">
+                  {lines(xs).map((g) => (
+                    <li key={g.lv + "/" + g.sec}>
+                      <b className="day-assign-where">{g.lv ? "Lv " + g.lv : "Site"}{g.sec ? " · " + g.sec : g.lv ? " · common" : ""}</b>
+                      <span className="day-assign-what">
+                        {[...g.items].map(([what, units]) => what + (units.length ? " " + units.join(", ") : "")).join(" · ")}
+                      </span>
+                      <small className="day-assign-done">{done(g.list)}/{g.list.length}</small>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="ss-note">Nobody is assigned on this day.</p>
+      )}
     </section>
   );
 }
@@ -1624,7 +1630,7 @@ export default function Page() {
       status(t),
       t.crew.join(" "),
       t.location,
-      "floor " + (t.oneDay || t.common ? t.floor : floor(t.unit)),
+      "floor level lv " + (t.oneDay || t.common ? t.floor : floor(t.unit)),
       "section " + section(t.unit),
       !t.crew.length ? "unassigned" : "",
     ]
@@ -1726,7 +1732,7 @@ export default function Page() {
               <>
                 <Field label="Filter board">
                   <input
-                    placeholder="Unit, floor, section, trade, person or status"
+                    placeholder="Unit, level, section, trade, person or status"
                     value={filter}
                     onChange={(e) => F(e.target.value)}
                   />

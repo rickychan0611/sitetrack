@@ -23,7 +23,7 @@ Open Board to claim or join jobs. Open Today for the selected person's dated lis
 
 Today opens on the current day. Tap ← to look back at earlier days: each card shows what was assigned to you and how far it got by the end of that day. Tap → to come forward again (it stops at today).
 
-Supervisors can add one-day tasks from Supervisor → Assign work. Each floor section has + Add one-day task: enter a task or category name, pick the date (Today, Tomorrow, the next weekdays or any date) and tick the staff. The task appears only on that date, on the supervisor table and on the assigned people's Today list. It is never added to the permanent categories and never carries over. Past one-day tasks stay in that day's history; use Schedule again to put the same task on another day. The arrows above the table choose which day's one-day tasks are shown, including future days.
+Supervisors can add one-day tasks from Supervisor → Assign work. Each level section has + Add one-day task: enter a task or category name, pick the date (Today, Tomorrow, the next weekdays or any date) and tick the staff. The task appears only on that date, on the supervisor table and on the assigned people's Today list. It is never added to the permanent categories and never carries over. Past one-day tasks stay in that day's history; use Schedule again to put the same task on another day. The arrows above the table choose which day's one-day tasks are shown, including future days.
 
 Every day's report ends with a Site Cleaning & Maintenance section. It lists the everyday items (default: "Cleaned saw room.", editable in Supervisor → Daily log) plus any one-off notes added on the Report page for that day.
 

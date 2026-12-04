@@ -219,7 +219,7 @@ test("the daily log lists a finished one-day task under its own title", () => {
   const t = s.tasks.at(-1);
   apply(s, { op: "step", id: t.id, index: 0, done: true }, "Jo", false, at);
   const log = report(s, "2030-09-01");
-  assert.match(log, /\n1\. Clean hallway\n- Floor 6 · Section A\n/);
+  assert.match(log, /\n1\. Clean hallway\n- Level 6 · Section A\n/);
   assert.doesNotMatch(log, /One-day/);
 });
 
