@@ -211,7 +211,7 @@ async function upload(file, kind) {
   if (!r.ok) throw Error(await r.text());
   return (await r.json()).path;
 }
-function Job({ t, actor, act }) {
+function Job({ t, actor, act, onStatus }) {
   const mine = t.crew.includes(actor);
   const [open, toggle] = useOpenJob(t.id);
   const late = carried(t, day(new Date()));
@@ -236,6 +236,9 @@ function Job({ t, actor, act }) {
       <p>
         {status(t)}{t.statusOverride && " (Supervisor override)"} · {t.crew.join(", ") || "Open to claim"} · {shortDay(t.when)}
       </p>
+      {onStatus && (
+        <button type="button" className="job-status-btn" onClick={() => onStatus(t)}>Change status</button>
+      )}
       {status(t) === "Blocked" && (
         <p role="status">
           Blocked · {t.statusOverride?.reason || t.block?.note || "No reason recorded"} <FileLink name={t.block?.photo} />
@@ -490,6 +493,74 @@ function Takeoff({ s, admin, act, open }) {
       </div>
     </details>
     </>
+  );
+}
+// Supervisor: change any task's status from anywhere in the app.
+function StatusModal({ task, staff, act, close }) {
+  const ref = useRef(null);
+  const override = task.statusOverride;
+  const [value, setValue] = useState(override?.state || "");
+  const [worker, setWorker] = useState(override?.worker || "");
+  const [reason, setReason] = useState(override?.reason || "");
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  const where = task.unit ? "Unit " + task.unit : task.location || "Site";
+  return (
+    <dialog ref={ref} className="assign-modal" onClose={close} onClick={(e) => e.target === ref.current && ref.current.close()}>
+      <form
+        method="dialog"
+        onSubmit={(e) => {
+          e.preventDefault();
+          ref.current.close();
+          act({ op: "supervisorStatus", id: task.id, state: value || null,
+            worker: value === "Completed" ? worker : "", reason: value === "Blocked" ? reason : "" });
+        }}
+      >
+        <header>
+          <div>
+            <strong>Status · {task.title}</strong>
+            <small>{where} · now {status(task)}{override ? " (set by supervisor)" : ""}</small>
+          </div>
+          <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
+        </header>
+        <div className="assign-body">
+          <p className="assign-label">Status</p>
+          <div className="status-choices" role="radiogroup" aria-label="Status">
+            <label className="assign-person">
+              <input type="radio" name="state" checked={value === ""} onChange={() => setValue("")} />
+              <span>Automatic ({automaticStatus(task)})</span>
+            </label>
+            {taskStatuses.map((state) => (
+              <label key={state} className="assign-person">
+                <input type="radio" name="state" checked={value === state} onChange={() => setValue(state)} />
+                <span className={"ss-state ss-" + slug(state)}>{state}</span>
+              </label>
+            ))}
+          </div>
+          {value === "Completed" && (
+            <label className="assign-date">
+              Who did the work (optional)
+              <select value={worker} onChange={(e) => setWorker(e.target.value)}>
+                <option value="">Unspecified</option>
+                {staff.map((name) => <option key={name}>{name}</option>)}
+              </select>
+            </label>
+          )}
+          {value === "Blocked" && (
+            <label className="assign-date">
+              Reason (optional)
+              <input maxLength={500} value={reason} placeholder={task.block?.note || "e.g. Missing material"} onChange={(e) => setReason(e.target.value)} />
+            </label>
+          )}
+          <p className="assign-note">Automatic follows the checklist. Any other choice overrides it until you set it back to Automatic.</p>
+        </div>
+        <footer>
+          <button type="button" onClick={() => ref.current.close()}>Cancel</button>
+          <button className="solid">Save status</button>
+        </footer>
+      </form>
+    </dialog>
   );
 }
 function SupervisorTask({ task, staff, act, onPick }) {
@@ -873,7 +944,7 @@ function OneDayModal({ d, staff, act, close }) {
   );
 }
 // One-day tasks for one floor section on the selected day.
-function OneDayList({ tasks, assign, on, today, onAdd, onAgain, onEdit }) {
+function OneDayList({ tasks, assign, on, today, onAdd, onAgain, onEdit, onStatus }) {
   if (!assign && !tasks.length) return null;
   return (
     <div className="ss-oneday">
@@ -896,6 +967,7 @@ function OneDayList({ tasks, assign, on, today, onAdd, onAgain, onEdit }) {
                 {assign && (
                   <span className="ss-oneday-actions">
                     <button type="button" className="ss-assign" onClick={() => onEdit(t)}>Edit</button>
+                    <button type="button" className="ss-assign" onClick={() => onStatus(t)}>Status</button>
                     {status(t) !== "Completed" && <button type="button" className="ss-assign" onClick={() => onAgain(t)}>Schedule again</button>}
                   </span>
                 )}
@@ -973,7 +1045,7 @@ function Fold({ open, className, summary, children }) {
   );
 }
 
-const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filtering, assign, on: tableDay, setPick, setDateEdit, setCatEdit, setOneDay }) {
+const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filtering, assign, on: tableDay, setPick, setDateEdit, setCatEdit, setOneDay, setStatusTask }) {
   const shown = jobs.filter(match);
   const today = day(new Date(), s.tz);
   const on = tableDay || today;
@@ -1005,7 +1077,8 @@ const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filt
                   }>{() => [<OneDayList key="oneday" tasks={sOne} assign={assign} on={on} today={today}
                       onAdd={() => setOneDay({ f, sec, when: on < today ? today : on })}
                       onAgain={(t) => setOneDay({ f, sec, title: t.title, crew: t.crew, when: shiftDay(on < today ? today : on, 1), again: true })}
-                      onEdit={(t) => setOneDay({ f, sec, id: t.id, title: t.title, crew: t.crew, when: t.when, past: t.when < today })} />, ...unitCategories.map((c) => {
+                      onEdit={(t) => setOneDay({ f, sec, id: t.id, title: t.title, crew: t.crew, when: t.when, past: t.when < today })}
+                      onStatus={setStatusTask} />, ...unitCategories.map((c) => {
                     const inCat = (t) => t.kind === "Install" && t.category === c;
                     const cJobs = sJobs.filter(inCat);
                     if (filtering && !cJobs.length) return null;
@@ -1145,6 +1218,7 @@ function SiteStatus(props) {
   const [dateEdit, setDateEdit] = useState(null);
   const [catEdit, setCatEdit] = useState(null);
   const [oneDay, setOneDay] = useState(null);
+  const [statusTask, setStatusTask] = useState(null);
   const picked = pick && props.jobs.find((t) => t.id === pick.id);
   return (
     <>
@@ -1160,7 +1234,10 @@ function SiteStatus(props) {
       )}
       {picked && <AssignModal t={picked} staff={props.s.staff} act={props.act} close={() => setPick(null)} />}
       {oneDay && <OneDayModal d={oneDay} staff={props.s.staff} act={props.act} close={() => setOneDay(null)} />}
-      <SiteTree {...props} act={act} card={card} match={match} setPick={setPick} setDateEdit={setDateEdit} setCatEdit={setCatEdit} setOneDay={setOneDay} />
+      {statusTask && (
+        <StatusModal task={props.jobs.find((t) => t.id === statusTask.id) || statusTask} staff={props.s.staff} act={props.act} close={() => setStatusTask(null)} />
+      )}
+      <SiteTree {...props} act={act} card={card} match={match} setPick={setPick} setDateEdit={setDateEdit} setCatEdit={setCatEdit} setOneDay={setOneDay} setStatusTask={setStatusTask} />
     </>
   );
 }
@@ -1534,6 +1611,7 @@ export default function Page() {
     [tab, T] = useState("Today"),
     [reportDay, setReportDay] = useState(""),
     [workDay, setWorkDay] = useState(""),
+    [statusTask, setStatusTask] = useState(null),
     [copyFeedback, setCopyFeedback] = useState(null),
     [filter, F] = useState(""),
     [msg, M] = useState(""),
@@ -1618,7 +1696,7 @@ export default function Page() {
   const jobs = s?.tasks || [],
     updatedToday = new Set(s?.events.filter((e) => e.op === "supervisorStatus" && e.day === today).map((e) => e.id)),
     daily = jobs.filter((t) => t.when === today || carried(t, today) || updatedToday.has(t.id)),
-    card = (t) => <Job key={t.id} t={t} actor={actor} act={act} />;
+    card = (t) => <Job key={t.id} t={t} actor={actor} act={act} onStatus={data?.admin ? setStatusTask : undefined} />;
   const selectedDay = reportDay || today;
   const viewDay = workDay && workDay < today ? workDay : today;
   const past = tab === "Today" && s && viewDay < today ? workOn(s, who, viewDay) : [];
@@ -1698,6 +1776,9 @@ export default function Page() {
           </small>
           <h1>{tab === "Today" && viewDay < today ? "My jobs" : menuLabels[tab]}</h1>
           <fieldset className="content">
+            {statusTask && data.admin && (
+              <StatusModal task={jobs.find((t) => t.id === statusTask.id) || statusTask} staff={s.staff} act={act} close={() => setStatusTask(null)} />
+            )}
             {tab === "Today" && (
               <>
                 <DayNav on={viewDay} today={today} max={today} label="Choose a day"
