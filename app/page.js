@@ -618,20 +618,24 @@ function UnitDetail({ s, u, f, c, jobs, onPick, act }) {
     </>
   );
 }
-// Mock-up dates until real schedules are entered: floors run 6 → 1,
-// sections A–D stagger by 2 days, categories follow each other.
-const MOCK_LEN = { "Door casing": 4, "Window sill": 3, Baseboard: 4, "Pocket doors": 2, "Bypass doors": 2, "Door hardware": 3, "Entry door closer": 1, "Bathroom hardware": 2, "Metal doors": 2, "Metal door hardware": 1, "Metal door closer": 1 };
-function mockDates(f, sec, c) {
-  const iso = (d) => d.toISOString().slice(0, 10);
-  let start = Date.parse("2026-12-01") + ((6 - Number(f)) * 14 + Math.max(0, "ABCD".indexOf(sec)) * 2) * 86400000;
-  for (const k of categories) {
-    if (k === c) break;
-    start += MOCK_LEN[k] * 86400000;
-  }
-  return { start: iso(new Date(start)), end: iso(new Date(start + (MOCK_LEN[c] - 1) * 86400000)) };
-}
 function Dates({ sc, onEdit }) {
-  if (!sc) return <span className="ss-dates">Not started</span>;
+  // No placeholder dates: show nothing set until the supervisor sets real ones.
+  if (!sc) {
+    const today = day(new Date());
+    return (
+      <span className="ss-dates ss-nodates">
+        No dates set
+        {onEdit && (
+          <button type="button" className="ss-edit" aria-label="Set dates" title="Set dates"
+            onClick={(e) => { e.preventDefault(); e.stopPropagation(); onEdit({ start: today, end: today }); }}>
+            <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
+              <path fill="currentColor" d="M13.9 2.6a2 2 0 0 1 2.8 0l.7.7a2 2 0 0 1 0 2.8l-9.5 9.5-3.9 1a.6.6 0 0 1-.7-.7l1-3.9 9.6-9.4Zm1.7 1.1a.5.5 0 0 0-.7 0l-1.1 1.1 1.4 1.4 1.1-1.1a.5.5 0 0 0 0-.7l-.7-.7Zm-1.5 3.5-1.4-1.4-7.2 7.2-.5 1.9 1.9-.5 7.2-7.2Z"/>
+            </svg>
+          </button>
+        )}
+      </span>
+    );
+  }
   const n = Math.round((Date.parse(sc.end) - Date.parse(sc.start)) / 86400000) + 1;
   const fmt = shortDay;
   return (
@@ -1029,7 +1033,7 @@ const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filt
                             {unitState(cJobs)}{progress(cJobs) && " · " + progress(cJobs)}
                           </span>
                           <span className="ss-meta">
-                            <Dates sc={s.schedules?.[[f, sec, c].join("/")] || mockDates(f, sec, c)} onEdit={assign ? (sc) => setDateEdit({ f, sec, c, ...sc }) : undefined} />
+                            <Dates sc={s.schedules?.[[f, sec, c].join("/")]} onEdit={assign ? (sc) => setDateEdit({ f, sec, c, ...sc }) : undefined} />
                           </span>
                         </>}>{() => (
                         <ul className="ss-units">
@@ -1097,7 +1101,7 @@ const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filt
                           {state}{progress(cJobs) && " · " + progress(cJobs)}
                         </span>
                         <span className="ss-meta">
-                          <Dates sc={s.schedules?.[[f, "", c].join("/")] || mockDates(f, "", c)} onEdit={assign ? (sc) => setDateEdit({ f, sec: "", c, ...sc }) : undefined} />
+                          <Dates sc={s.schedules?.[[f, "", c].join("/")]} onEdit={assign ? (sc) => setDateEdit({ f, sec: "", c, ...sc }) : undefined} />
                         </span>
                       </>}>{() => <div className="ss-common-items"><UnitDetail act={act} s={s} u={null} f={f} c={c} jobs={cJobs} onPick={assign ? setPick : undefined} /></div>}
                     </Fold>

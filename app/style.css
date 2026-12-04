@@ -773,3 +773,4 @@ main:has(.field-bar) .content .day-assign .day-assign-people > li > details > :n
 .site-status .ss-common > summary small { margin-left: auto }
 .ss-common-items { padding: 4px 0 8px }
 .ss-common-items .supervisor-task { margin: 8px 12px }
+.ss-nodates { color: #8a8a8a }
