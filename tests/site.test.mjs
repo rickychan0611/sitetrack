@@ -59,7 +59,7 @@ test("draft publication is protected, append-only and single-use", () => {
   assert.equal(s.tasks.length, 5);
   assert.throws(() => apply(s, publish, "Jo", true));
 });
-test("date boundaries, separate extras and blocked work", () => {
+test("date boundaries, punch/extra removed and blocked work", () => {
   assert.equal(
     day(new Date("2026-12-04T03:00Z"), "America/Toronto"),
     "2026-12-03",
@@ -67,18 +67,7 @@ test("date boundaries, separate extras and blocked work", () => {
   const s = seed(true, "UTC", false),
     t = s.tasks[0];
   apply(s, { op: "block", id: t.id, note: "Missing stock" }, "Alex", false);
-  apply(
-    s,
-    {
-      op: "extra",
-      category: "Cleaning",
-      unit: "609",
-      location: "Entry",
-      title: "Sweep",
-    },
-    "Jo",
-    false,
-  );
+  assert.throws(() => apply(s, { op: "extra", category: "Cleaning", unit: "609", location: "Entry", title: "Sweep" }, "Jo", false), /Unknown action/);
   assert.doesNotMatch(report(s), /Missing stock/);
   assert.match(report(s), /No completed work recorded/);
   assert.equal(s.tasks.filter((t) => t.kind === "Install").length, 4);
@@ -221,4 +210,15 @@ test("one-day tasks can be renamed, moved, removed; summary lists the day", asyn
   assert.throws(() => apply(s, { op: "oneDayEdit", id: t.id, when: "2030-08-06" }, "Alex", true, at("2030-08-05")), /keep their date/);
   apply(s, { op: "oneDayRemove", id: t.id }, "Alex", true, at("2030-08-05"));
   assert.ok(!s.tasks.includes(t));
+});
+
+test("the daily log lists a finished one-day task under its own title", () => {
+  const s = seed(true, "UTC", false);
+  const at = new Date("2030-09-01T18:00Z");
+  apply(s, { op: "oneDay", floor: "6", section: "A", title: "Clean hallway", when: "2030-09-01", crew: ["Jo"] }, "Alex", true, at);
+  const t = s.tasks.at(-1);
+  apply(s, { op: "step", id: t.id, index: 0, done: true }, "Jo", false, at);
+  const log = report(s, "2030-09-01");
+  assert.match(log, /\n1\. Clean hallway\n- Floor 6 · Section A\n/);
+  assert.doesNotMatch(log, /One-day/);
 });

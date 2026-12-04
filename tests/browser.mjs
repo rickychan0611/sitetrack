@@ -35,19 +35,6 @@ try {
   await card.getByText("Leave assignment").click();
   await card.getByText("Join as helper").waitFor();
   await p.getByText(/In progress · Alex ·/).waitFor({ timeout: 12000 });
-  await p.getByText("＋ Punch item or extra work").click();
-  await p.getByLabel("Unit", { exact: true }).fill("609");
-  await p
-    .locator(".room")
-    .filter({ hasText: "Bedroom" })
-    .getByRole("button", { name: "Door opening" })
-    .click();
-  await p.getByLabel("Action required").fill("Adjust latch");
-  await button("Create job").click();
-  await button("Open menu").click();
-  await button("Board").click();
-  await p.getByRole("heading", { name: "Adjust latch" }).waitFor();
-  await p.getByText("Bedroom / Door opening", { exact: true }).waitFor();
   await button("Open menu").click();
   await button("Supervisor").click();
   await p.getByLabel("Supervisor key").fill("8808");
@@ -72,7 +59,7 @@ try {
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   );
   console.log(
-    "PASS mobile identity, reload, two-browser sync, helper leave, punch map, reviewed draft generation, report clipboard and viewport",
+    "PASS mobile identity, reload, two-browser sync, helper leave, reviewed draft generation, report clipboard and viewport",
   );
 } finally {
   await browser.close();

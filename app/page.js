@@ -4,7 +4,6 @@ import {
   apply,
   categories,
   sections,
-  layouts,
   status,
   carried,
   section,
@@ -27,12 +26,11 @@ import {
   upkeepOf,
   assignedOn,
 } from "../lib/site.mjs";
-const tabs = ["Today", "Board", "Materials", "Add", "Dispatch", "Report", "Supervisor"];
+const tabs = ["Today", "Board", "Materials", "Dispatch", "Report", "Supervisor"];
 const menuLabels = {
   Today: "My jobs for today",
   Board: "Site status",
   Materials: "Materials and room type",
-  Add: "Add work",
   Dispatch: "Who is doing what today",
   Report: "Send today’s report",
   Supervisor: "Supervisor controls",
@@ -312,39 +310,6 @@ function Photo() {
 function FileLink({ name }) {
   return name ? <a href={path(name)}>Download attachment</a> : null;
 }
-function MapPick({ set }) {
-  return (
-    <fieldset>
-      <legend>A1 schematic · verify orientation on site</legend>
-      <div className="map">
-        {["Living room", "Bedroom", "Entry", "Bath"].map((room) => (
-          <div className="room" key={room}>
-            <strong>{room}</strong>
-            <div>
-              {[
-                "Top wall",
-                "Left wall",
-                "Door opening",
-                "Right wall",
-                "Bottom wall",
-              ].map((x, i) => (
-                <button
-                  type="button"
-                  className={"side s" + i}
-                  key={x}
-                  onClick={() => set(room + " / " + x)}
-                >
-                  {x}
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-const OTHER = "Punch & extra work";
 function progress(list) {
   if (list.some((t) => t.statusOverride)) return list.filter((t) => status(t) === "Completed").length + "/" + list.length + " jobs complete";
   const steps = list.flatMap((t) => t.steps);
@@ -1028,18 +993,16 @@ const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filt
                   }>{() => [<OneDayList key="oneday" tasks={sOne} assign={assign} on={on} today={today}
                       onAdd={() => setOneDay({ f, sec, when: on < today ? today : on })}
                       onAgain={(t) => setOneDay({ f, sec, title: t.title, crew: t.crew, when: shiftDay(on < today ? today : on, 1), again: true })}
-                      onEdit={(t) => setOneDay({ f, sec, id: t.id, title: t.title, crew: t.crew, when: t.when, past: t.when < today })} />, ...[...categories, OTHER].map((c) => {
-                    const inCat = (t) =>
-                      c === OTHER ? t.kind !== "Install" : t.kind === "Install" && t.category === c;
+                      onEdit={(t) => setOneDay({ f, sec, id: t.id, title: t.title, crew: t.crew, when: t.when, past: t.when < today })} />, ...categories.map((c) => {
+                    const inCat = (t) => t.kind === "Install" && t.category === c;
                     const cJobs = sJobs.filter(inCat);
                     if (filtering && !cJobs.length) return null;
-                    if (c === OTHER && !cJobs.length) return null;
                     return (
                       <Fold key={c} className="ss-category" open={filtering} summary={<>
                           <span className="ss-title">
                             {c}
                             <Late n={late(cJobs)} />
-                            {assign && c !== OTHER && (
+                            {assign && (
                               <button
                                 type="button"
                                 className="ss-assign"
@@ -1057,21 +1020,21 @@ const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filt
                             {unitState(cJobs)}{progress(cJobs) && " · " + progress(cJobs)}
                           </span>
                           <span className="ss-meta">
-                            {c !== OTHER && <Dates sc={s.schedules?.[[f, sec, c].join("/")] || mockDates(f, sec, c)} onEdit={assign ? (sc) => setDateEdit({ f, sec, c, ...sc }) : undefined} />}
+                            <Dates sc={s.schedules?.[[f, sec, c].join("/")] || mockDates(f, sec, c)} onEdit={assign ? (sc) => setDateEdit({ f, sec, c, ...sc }) : undefined} />
                           </span>
                         </>}>{() => (
                         <ul className="ss-units">
                           {units.map((u) => {
                             const uJobs = cJobs.filter((t) => t.unit === u);
                             if (filtering && !uJobs.length) return null;
-                            const state = c === OTHER && !uJobs.length ? "None" : unitState(uJobs);
+                            const state = unitState(uJobs);
                             return (
                               <li key={u}>
                                 <Fold open={filtering} summary={<>
                                     <span className="ss-title">
                                       Unit {u}
                                       <Late n={late(uJobs)} />
-                                      {assign && c !== OTHER && (
+                                      {assign && (
                                         <button
                                           type="button"
                                           className="ss-assign"
@@ -1315,71 +1278,6 @@ function UpkeepEditor({ items, act }) {
         <button type="submit" className="solid">Save everyday items</button>
       </div>
     </form>
-  );
-}
-function AddWork({ act, open }) {
-  const [kind, K] = useState("Punch"),
-    [unit, U] = useState(""),
-    [loc, L] = useState("");
-  return (
-    <details open={open}>
-      <summary>＋ Punch item or extra work</summary>
-      <Form
-        button="Create job"
-        submit={async (v) => {
-          const ok = await act({
-            op: kind === "Punch" ? "punch" : "extra",
-            ...v,
-            unit,
-            location: loc,
-            photo: await upload(v.photo, "photo"),
-          });
-          if (ok) {
-            U("");
-            L("");
-          }
-          return ok;
-        }}
-      >
-        <Field label="Work type">
-          <Options
-            items={["Punch", "Extra"]}
-            value={kind}
-            onChange={(e) => K(e.target.value)}
-          />
-        </Field>
-        {kind === "Extra" && (
-          <Field label="Extra category">
-            <Options
-              name="category"
-              items={["Cleaning", "Moving stock", "Custom"]}
-            />
-          </Field>
-        )}
-        <Field label="Unit">
-          <input
-            inputMode="numeric"
-            required={kind === "Punch"}
-            value={unit}
-            onChange={(e) => {
-              U(e.target.value);
-              L("");
-            }}
-          />
-        </Field>
-        {kind === "Punch" && layouts[unit] && <MapPick set={L} />}
-        <Field label="Location · room, wall, door or stock route">
-          <input required value={loc} onChange={(e) => L(e.target.value)} />
-        </Field>
-        <Field label="Action required">
-          <input required name="title" />
-        </Field>
-        <Field label="Note">
-          <input name="note" />
-        </Field>
-        <Photo />
-      </Form>
-    </details>
   );
 }
 function StaffRow({ name, jobs, me, act }) {
@@ -1777,7 +1675,6 @@ export default function Page() {
                 <Takeoff s={s} admin={data.admin} act={act} open />
               </div>
             )}
-            {tab === "Add" && <AddWork act={act} open />}
             {tab === "Board" && (
               <>
                 <Field label="Filter board">

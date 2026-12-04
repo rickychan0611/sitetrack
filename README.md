@@ -27,7 +27,7 @@ Supervisors can add one-day tasks from Supervisor → Assign work. Each floor se
 
 Every day's report ends with a Site Cleaning & Maintenance section. It lists the everyday items (default: "Cleaned saw room.", editable in Supervisor → Daily log) plus any one-off notes added on the Report page for that day.
 
-Use Board → Punch item or extra work for field fixes, cleaning, stock movement and custom jobs. For 606–609, the A1 prototype records a room and wall side or door opening. Confirm actual site orientation before use. The location text can be edited, or entered directly for any unit. Dispatch shows planned work. Report shows current-day status including progress and blockers. Copy it for manual posting.
+Use one-day tasks for field fixes, cleaning, stock movement and custom jobs. In the daily log each finished one-day task is listed under its own title. Dispatch shows planned work. Report shows current-day status including progress and blockers. Copy it for manual posting.
 
 ## Plan review
 
