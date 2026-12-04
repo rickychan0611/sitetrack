@@ -767,3 +767,17 @@ main:has(.field-bar) .content .day-assign .day-assign-people > li > details > :n
 .day-assign-state { display: inline-flex; align-items: center; gap: 6px; justify-self: end }
 .day-assign-state .ss-state { white-space: nowrap }
 .day-assign-jobs { padding-left: 20px }
+
+/* Floor common areas (metal doors): no section */
+.site-status .ss-common > summary { background: #f7f7f7 }
+.site-status .ss-common > summary small { margin-left: auto }
+.ss-common-items { padding: 4px 0 8px }
+.ss-common-items .supervisor-task { margin: 8px 12px }
+.ss-nodates { color: #8a8a8a }
+/* Daily assign summary: one line per section / level */
+.day-assign-lines { list-style: none; margin: 0 0 8px; padding: 0 0 0 20px; display: grid; gap: 2px }
+.day-assign-lines li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 8px; padding: 4px 0; font-size: 13px; line-height: 18px; border-top: 1px solid #f6f6f6 }
+.day-assign-lines li:first-child { border-top: 0 }
+.day-assign-where { white-space: nowrap; font-weight: 700; color: #303030 }
+.day-assign-what { min-width: 0; overflow-wrap: anywhere; color: #303030 }
+main:has(.field-bar) .content .day-assign-done { font-size: 12px; font-weight: 550; color: #616161; letter-spacing: 0; white-space: nowrap }
