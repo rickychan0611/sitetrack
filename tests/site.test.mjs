@@ -264,3 +264,10 @@ test("door installation covers interior swing doors only", async () => {
   apply(s, { op: "assignCategory", floor: "6", section: "D", category: "Door installation", add: ["Jo"] }, "Alex", true, new Date("2030-11-01T18:00Z"));
   assert.ok(s.tasks.some((t) => t.unit === "606" && t.category === "Door installation" && t.title === "Door installation"));
 });
+
+test("den glass door is its own category", async () => {
+  const { unitSteps } = await import("../lib/site.mjs");
+  assert.deepEqual(unitSteps("605", "Den glass door"), ["Den glass door"]); // E1 has a den
+  assert.deepEqual(unitSteps("606", "Den glass door"), []);
+  assert.ok(!unitSteps("605", "Door installation").includes("Den glass door"));
+});
