@@ -252,3 +252,22 @@ test("new categories: unit work by type, metal doors per floor, Hardware renamed
   assert.equal(old.tasks[0].category, "Door hardware");
   assert.ok(old.schedules["6/A/Door hardware"] && !old.schedules["6/A/Hardware"]);
 });
+
+test("door installation covers interior swing doors only", async () => {
+  const { unitSteps } = await import("../lib/site.mjs");
+  // D2 (616): master bed, guest bed, 2 baths, laundry swing; entry/bypass/balcony excluded.
+  assert.deepEqual(unitSteps("616", "Door installation"),
+    ["Master bedroom door", "Guest bedroom door", "Bathroom door 1", "Bathroom door 2", "Laundry door"]);
+  // A1 (606): bath only; pocket and bypass are their own categories.
+  assert.deepEqual(unitSteps("606", "Door installation"), ["Bathroom door"]);
+  const s = seed(true, "UTC", false);
+  apply(s, { op: "assignCategory", floor: "6", section: "D", category: "Door installation", add: ["Jo"] }, "Alex", true, new Date("2030-11-01T18:00Z"));
+  assert.ok(s.tasks.some((t) => t.unit === "606" && t.category === "Door installation" && t.title === "Door installation"));
+});
+
+test("den glass door is its own category", async () => {
+  const { unitSteps } = await import("../lib/site.mjs");
+  assert.deepEqual(unitSteps("605", "Den glass door"), ["Den glass door"]); // E1 has a den
+  assert.deepEqual(unitSteps("606", "Den glass door"), []);
+  assert.ok(!unitSteps("605", "Door installation").includes("Den glass door"));
+});
