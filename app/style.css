@@ -767,3 +767,9 @@ main:has(.field-bar) .content .day-assign .day-assign-people > li > details > :n
 .day-assign-state { display: inline-flex; align-items: center; gap: 6px; justify-self: end }
 .day-assign-state .ss-state { white-space: nowrap }
 .day-assign-jobs { padding-left: 20px }
+
+/* Floor common areas (metal doors): no section */
+.site-status .ss-common > summary { background: #f7f7f7 }
+.site-status .ss-common > summary small { margin-left: auto }
+.ss-common-items { padding: 4px 0 8px }
+.ss-common-items .supervisor-task { margin: 8px 12px }

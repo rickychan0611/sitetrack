@@ -42,7 +42,7 @@ try {
   await p.getByText("Plan review & task generation").click();
   await p
     .getByRole("textbox", { name: /Unit \| trade/ })
-    .fill("612 | Hardware | Strike plate | Fit plate; Check latch");
+    .fill("612 | Door hardware | Strike plate | Fit plate; Check latch");
   await button("Save review draft").click();
   await button("Publish reviewed jobs").click();
   await button("Open menu").click();

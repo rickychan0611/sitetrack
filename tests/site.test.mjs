@@ -222,3 +222,33 @@ test("the daily log lists a finished one-day task under its own title", () => {
   assert.match(log, /\n1\. Clean hallway\n- Floor 6 · Section A\n/);
   assert.doesNotMatch(log, /One-day/);
 });
+
+test("new categories: unit work by type, metal doors per floor, Hardware renamed", async () => {
+  const { unitSteps, floorSteps, upgrade, unitCategories, floorCategories } = await import("../lib/site.mjs");
+  assert.ok(!unitCategories.includes("Hardware") && unitCategories.includes("Door hardware") && unitCategories.includes("Bathroom hardware"));
+  assert.deepEqual(unitSteps("606", "Pocket doors"), ["Pocket door"]); // A1 has a pocket door
+  assert.deepEqual(unitSteps("612", "Pocket doors"), []); // D1 has none
+  assert.deepEqual(unitSteps("612", "Entry door closer"), ["Entry door closer"]);
+  assert.ok(unitSteps("616", "Bathroom hardware").some((x) => x.endsWith("· Bath 2"))); // D2 has two baths
+  assert.ok(!unitSteps("606", "Door hardware").some((x) => /Towel/.test(x)));
+  assert.deepEqual(floorSteps("6", "Metal door closer"), ["Closer · Metal door 1", "Closer · Metal door 2", "Closer · Metal door 3"]);
+  const s = seed(true, "UTC", false);
+  const at = new Date("2030-10-01T18:00Z");
+  // Metal doors are assigned per floor; there is no section.
+  apply(s, { op: "assignCategory", floor: "5", category: "Metal doors", add: ["Jo"] }, "Alex", true, at);
+  const m = s.tasks.find((t) => t.common && t.floor === "5" && t.category === "Metal doors");
+  assert.equal(m.unit, "");
+  assert.equal(m.steps.length, 3);
+  assert.deepEqual(m.crew, ["Jo"]);
+  apply(s, { op: "schedule", floor: "5", section: "", category: "Metal doors", start: "2030-10-02", end: "2030-10-03" }, "Alex", true, at);
+  assert.ok(s.schedules["5//Metal doors"]);
+  assert.throws(() => apply(s, { op: "schedule", floor: "5", section: "A", category: "Metal doors", start: "2030-10-02", end: "2030-10-03" }, "Alex", true, at), /Invalid scope/);
+  // Units without pocket doors get no pocket-door task.
+  apply(s, { op: "assignCategory", floor: "6", section: "A", category: "Pocket doors", add: ["Sam"] }, "Alex", true, at);
+  assert.equal(s.tasks.filter((t) => t.category === "Pocket doors").length, 0);
+  // Old "Hardware" data is renamed to "Door hardware".
+  const old = { tasks: [{ category: "Hardware" }], schedules: { "6/A/Hardware": { start: "a", end: "b" } }, drafts: [] };
+  upgrade(old);
+  assert.equal(old.tasks[0].category, "Door hardware");
+  assert.ok(old.schedules["6/A/Door hardware"] && !old.schedules["6/A/Hardware"]);
+});

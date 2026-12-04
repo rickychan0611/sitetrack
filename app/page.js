@@ -3,6 +3,10 @@ import { useState, useEffect, useRef, useCallback, memo } from "react";
 import {
   apply,
   categories,
+  unitCategories,
+  floorCategories,
+  unitSteps,
+  floorSteps,
   sections,
   status,
   carried,
@@ -116,7 +120,7 @@ function useOpenJob(id) {
 }
 // Card header: big task title on the left, unit number + small section letter on the right.
 function JobHead({ t, open, toggle, meta }) {
-  const num = t.unit || (t.oneDay ? "Fl " + t.floor : "Site");
+  const num = t.unit || (t.oneDay || t.common ? "Fl " + t.floor : "Site");
   const letter = t.unit ? section(t.unit) : t.oneDay ? t.section : "";
   return (
     <button type="button" className="job-toggle" aria-expanded={open} onClick={toggle}>
@@ -455,8 +459,8 @@ function Takeoff({ s, admin, act, open }) {
       <div className="ss-body">
         <h4>Unit doors · whole building</h4>
         <Counts rows={Object.fromEntries(doorTypes.map((d) => [d.label, t.byType[d.label] || 0]))} />
-        <h4>Hardware</h4>
-        <Counts rows={t.hw} />
+        <h4>Door hardware</h4>
+        <Counts rows={{ ...t.hw, "Entry door closer": t.byType["Entry door"] || 0 }} />
         <h4>Bathroom hardware · {t.baths} bathrooms</h4>
         <Counts rows={t.bathHw} />
         <BathHwEditor items={bathHwOf(s)} admin={admin} act={act} />
@@ -466,6 +470,8 @@ function Takeoff({ s, admin, act, open }) {
             "Door casings (inside + outside)": t.casings,
             "Window sills": t.sills,
             "Metal doors (common areas)": metalTotal,
+            "Metal door hardware sets": metalTotal,
+            "Metal door closers": metalTotal,
           }}
         />
       </div>
@@ -525,10 +531,12 @@ function SupervisorTask({ task, staff, act, onPick }) {
   );
 }
 
-function UnitDetail({ s, u, c, jobs, onPick, act }) {
-  const sp = specsOf(s)[unitType(u)];
-  if (!sp) return null;
-  const doors = doorTypes.filter((t) => sp.doors[t.key]);
+// Item list for one unit + category, or (u = null) for one floor's metal-door category.
+function UnitDetail({ s, u, f, c, jobs, onPick, act }) {
+  const sp = u ? specsOf(s)[unitType(u)] : null;
+  if (u && !sp) return null;
+  const doors = sp ? doorTypes.filter((t) => sp.doors[t.key]) : [];
+  const planned = u ? unitSteps(u, c, specsOf(s), bathHwOf(s)) : floorSteps(f, c, metalOf(s));
   const steps = jobs.flatMap((t) =>
     t.steps.map((x) => ({
       ...x,
@@ -554,27 +562,22 @@ function UnitDetail({ s, u, c, jobs, onPick, act }) {
       qty: sp.doors[t.key] * 2,
       step: find((l) => l === t.label || l.startsWith(t.label + " ×")),
     }));
-  else if (c === "Hardware") {
+  else if (c === "Door hardware")
     rows = doors.map((t) => ({
       key: t.key,
       label: t.label + " · " + Object.entries(t.hw).map(([h, k]) => (k > 1 ? k + " " : "") + h).join(" + "),
       qty: sp.doors[t.key],
       step: find((l) => l.endsWith("· " + t.label)),
     }));
-    rows.push(
-      ...Object.entries(bathHwOf(s)).map(([h, k]) => ({
-        key: h,
-        label: h + " · bathroom",
-        qty: k * (sp.baths ?? 1),
-      })),
-    );
-  } else if (c === "Window sill")
+  else if (c === "Window sill")
     rows = Array.from({ length: sp.sills }, (_, i) => ({
       key: i,
       label: "Sill " + (i + 1),
       qty: 1,
       step: find((l) => l === "Sill " + (i + 1)),
     }));
+  else if (planned.length)
+    rows = planned.map((label, i) => ({ key: i, label, qty: "", step: find((l) => l === label) }));
   else
     rows = steps.map((x, i) => ({ key: i, label: x.name, qty: "", step: (used.add(x), x) }));
   const extra = steps.filter((x) => !used.has(x));
@@ -617,10 +620,10 @@ function UnitDetail({ s, u, c, jobs, onPick, act }) {
 }
 // Mock-up dates until real schedules are entered: floors run 6 → 1,
 // sections A–D stagger by 2 days, categories follow each other.
-const MOCK_LEN = { "Door casing": 4, "Window sill": 3, Baseboard: 4, Hardware: 3 };
+const MOCK_LEN = { "Door casing": 4, "Window sill": 3, Baseboard: 4, "Pocket doors": 2, "Bypass doors": 2, "Door hardware": 3, "Entry door closer": 1, "Bathroom hardware": 2, "Metal doors": 2, "Metal door hardware": 1, "Metal door closer": 1 };
 function mockDates(f, sec, c) {
   const iso = (d) => d.toISOString().slice(0, 10);
-  let start = Date.parse("2026-12-01") + ((6 - Number(f)) * 14 + "ABCD".indexOf(sec) * 2) * 86400000;
+  let start = Date.parse("2026-12-01") + ((6 - Number(f)) * 14 + Math.max(0, "ABCD".indexOf(sec)) * 2) * 86400000;
   for (const k of categories) {
     if (k === c) break;
     start += MOCK_LEN[k] * 86400000;
@@ -698,7 +701,7 @@ function DatesModal({ d, act, close }) {
         <header>
           <div>
             <strong>Schedule · {d.c}</strong>
-            <small>Floor {d.f} · Section {d.sec}</small>
+            <small>Floor {d.f} · {d.sec ? "Section " + d.sec : "common areas"}</small>
           </div>
           <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
         </header>
@@ -729,7 +732,8 @@ function CategoryAssignModal({ d, staff, act, close }) {
   const init = Object.fromEntries(
     staff.map((n) => {
       const k = d.tasks.filter((t) => t.crew.includes(n)).length;
-      return [n, k && k === d.units.length && d.tasks.length === d.units.length ? "all" : k ? "some" : "none"];
+      const total = d.floorLevel ? 1 : d.units.length;
+      return [n, k && k === total && d.tasks.length === total ? "all" : k ? "some" : "none"];
     }),
   );
   const [st, S] = useState(init);
@@ -754,8 +758,8 @@ function CategoryAssignModal({ d, staff, act, close }) {
       >
         <header>
           <div>
-            <strong>Assign · {d.units.length > 1 ? d.c : "Unit " + d.units[0] + " · " + d.c}</strong>
-            <small>Floor {d.f} · Section {d.sec} · {d.units.length > 1 ? "units " + d.units.join(", ") : "Unit " + d.units[0]}</small>
+            <strong>Assign · {d.floorLevel || d.units.length > 1 ? d.c : "Unit " + d.units[0] + " · " + d.c}</strong>
+            <small>Floor {d.f} · {d.floorLevel ? "common areas, all metal doors" : "Section " + d.sec + " · " + (d.units.length > 1 ? "units " + d.units.join(", ") : "Unit " + d.units[0])}</small>
           </div>
           <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
         </header>
@@ -779,7 +783,7 @@ function CategoryAssignModal({ d, staff, act, close }) {
             Or pick any date
             <DateInput required value={when} onChange={(e) => W(e.target.value)} />
           </label>
-          <p className="assign-note">{d.units.length > 1 ? "Ticked people are put on every unit and item in this category. Unticked people are taken off." : "Ticked people are put on every item in this unit. Unticked people are taken off."}</p>
+          <p className="assign-note">{d.floorLevel ? "Ticked people are put on every metal door on this floor. Unticked people are taken off." : d.units.length > 1 ? "Ticked people are put on every unit and item in this category. Unticked people are taken off." : "Ticked people are put on every item in this unit. Unticked people are taken off."}</p>
         </div>
         <footer>
           <button type="button" onClick={() => ref.current.close()}>Cancel</button>
@@ -968,13 +972,15 @@ const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filt
   const today = day(new Date(), s.tz);
   const on = tableDay || today;
   const late = (list) => list.filter((t) => carried(t, today)).length;
-  const site = shown.filter((t) => !t.unit && !t.oneDay);
+  const site = shown.filter((t) => !t.unit && !t.oneDay && !t.common);
+  const specs = specsOf(s), bath = bathHwOf(s);
   const oneDays = shown.filter((t) => t.oneDay && t.when === on);
   const metal = metalOf(s);
   return (
     <div className="site-status">
       {floors.map((f) => {
-        const fJobs = shown.filter((t) => t.unit && floor(t.unit) === f);
+        const fJobs = shown.filter((t) => (t.unit && floor(t.unit) === f) || (t.common && t.floor === f));
+        const fCommon = fJobs.filter((t) => t.common);
         const fOne = oneDays.filter((t) => t.floor === f);
         if (filtering && !fJobs.length && !fOne.length) return null;
         return (
@@ -983,7 +989,7 @@ const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filt
               <small>{fJobs.length ? progress(fJobs) || fJobs.length + " jobs" : "No work yet"}</small>
             </>}>{() => (<>
             {Object.entries(sections).map(([sec, suffixes]) => {
-              const sJobs = fJobs.filter((t) => section(t.unit) === sec);
+              const sJobs = fJobs.filter((t) => t.unit && section(t.unit) === sec);
               const sOne = fOne.filter((t) => t.section === sec);
               if (filtering && !sJobs.length && !sOne.length) return null;
               const units = suffixes.map((x) => f + x);
@@ -993,10 +999,13 @@ const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filt
                   }>{() => [<OneDayList key="oneday" tasks={sOne} assign={assign} on={on} today={today}
                       onAdd={() => setOneDay({ f, sec, when: on < today ? today : on })}
                       onAgain={(t) => setOneDay({ f, sec, title: t.title, crew: t.crew, when: shiftDay(on < today ? today : on, 1), again: true })}
-                      onEdit={(t) => setOneDay({ f, sec, id: t.id, title: t.title, crew: t.crew, when: t.when, past: t.when < today })} />, ...categories.map((c) => {
+                      onEdit={(t) => setOneDay({ f, sec, id: t.id, title: t.title, crew: t.crew, when: t.when, past: t.when < today })} />, ...unitCategories.map((c) => {
                     const inCat = (t) => t.kind === "Install" && t.category === c;
                     const cJobs = sJobs.filter(inCat);
                     if (filtering && !cJobs.length) return null;
+                    // Only units that have this kind of work (e.g. pocket doors) are listed.
+                    const cUnits = units.filter((u) => cJobs.some((t) => t.unit === u) || unitSteps(u, c, specs, bath).length);
+                    if (!cUnits.length) return null;
                     return (
                       <Fold key={c} className="ss-category" open={filtering} summary={<>
                           <span className="ss-title">
@@ -1009,7 +1018,7 @@ const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filt
                                 onClick={(e) => {
                                   e.preventDefault();
                                   e.stopPropagation();
-                                  setCatEdit({ f, sec, c, units });
+                                  setCatEdit({ f, sec, c, units: cUnits });
                                 }}
                               >
                                 Assign
@@ -1024,7 +1033,7 @@ const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filt
                           </span>
                         </>}>{() => (
                         <ul className="ss-units">
-                          {units.map((u) => {
+                          {cUnits.map((u) => {
                             const uJobs = cJobs.filter((t) => t.unit === u);
                             if (filtering && !uJobs.length) return null;
                             const state = unitState(uJobs);
@@ -1063,6 +1072,39 @@ const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filt
                 </Fold>
               );
             })}
+            {(metal[f] > 0 || fCommon.length > 0) && (!filtering || fCommon.length > 0) && (
+              <Fold className="ss-section ss-common" open={filtering} summary={<>
+                  <span className="ss-title">Common areas · metal doors<Late n={late(fCommon)} /></span>
+                  <small>{metal[f]} metal door{metal[f] === 1 ? "" : "s"} · no section</small>
+                </>}>{() => floorCategories.map((c) => {
+                  const cJobs = fCommon.filter((t) => t.category === c);
+                  if (filtering && !cJobs.length) return null;
+                  const state = unitState(cJobs);
+                  return (
+                    <Fold key={c} className="ss-category" open={filtering} summary={<>
+                        <span className="ss-title">
+                          {c}
+                          <Late n={late(cJobs)} />
+                          {assign && (
+                            <button type="button" className="ss-assign" onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setCatEdit({ f, sec: "", c, units: [], floorLevel: true });
+                            }}>Assign</button>
+                          )}
+                        </span>
+                        <span className={"ss-state ss-" + state.replace(/\s/g, "-").toLowerCase()}>
+                          {state}{progress(cJobs) && " · " + progress(cJobs)}
+                        </span>
+                        <span className="ss-meta">
+                          <Dates sc={s.schedules?.[[f, "", c].join("/")] || mockDates(f, "", c)} onEdit={assign ? (sc) => setDateEdit({ f, sec: "", c, ...sc }) : undefined} />
+                        </span>
+                      </>}>{() => <div className="ss-common-items"><UnitDetail act={act} s={s} u={null} f={f} c={c} jobs={cJobs} onPick={assign ? setPick : undefined} /></div>}
+                    </Fold>
+                  );
+                })}
+              </Fold>
+            )}
             <div className="ss-body ss-floor-foot">
               <p className="ss-note">{qty(takeoff(s, unitsOn(f)))}</p>
               <MetalEditor f={f} n={metal[f]} admin={admin} act={act} />
@@ -1103,7 +1145,8 @@ function SiteStatus(props) {
       {dateEdit && <DatesModal d={dateEdit} act={props.act} close={() => setDateEdit(null)} />}
       {catEdit && (
         <CategoryAssignModal
-          d={{ ...catEdit, tasks: props.jobs.filter((t) => t.kind === "Install" && t.category === catEdit.c && catEdit.units.includes(t.unit)) }}
+          d={{ ...catEdit, tasks: props.jobs.filter((t) => t.kind === "Install" && t.category === catEdit.c &&
+            (catEdit.floorLevel ? t.common && t.floor === catEdit.f : catEdit.units.includes(t.unit))) }}
           staff={props.s.staff}
           act={act}
           close={() => setCatEdit(null)}
@@ -1197,7 +1240,7 @@ function UpkeepCard({ s, on, actor, admin, act }) {
 }
 // Supervisor: who is assigned what on the chosen day.
 const unitTag = (t) => {
-  const num = t.unit || (t.oneDay ? "Fl " + t.floor : "Site");
+  const num = t.unit || (t.oneDay || t.common ? "Fl " + t.floor : "Site");
   const letter = t.unit ? section(t.unit) : t.oneDay ? t.section : "";
   return <span className="tag-unit">{num}{letter && <small>/{letter}</small>}</span>;
 };
@@ -1430,10 +1473,10 @@ function Admin({ s, act, today, actor, card }) {
                   [r.unit, r.category, r.title, r.steps.join("; ")].join(" | "),
                 )
                 .join("\n")}
-              placeholder="606 | Hardware | Strike plate | Fit plate; Check latch"
+              placeholder="606 | Door hardware | Strike plate | Fit plate; Check latch"
             />
           </Field>
-          <p className="admin-help">Trades: {categories.join(" · ")}</p>
+          <p className="admin-help">Trades: {unitCategories.join(" · ")}</p>
         </Form>
         {d && (
           <>
@@ -1577,7 +1620,7 @@ export default function Page() {
       status(t),
       t.crew.join(" "),
       t.location,
-      "floor " + (t.oneDay ? t.floor : floor(t.unit)),
+      "floor " + (t.oneDay || t.common ? t.floor : floor(t.unit)),
       "section " + section(t.unit),
       !t.crew.length ? "unassigned" : "",
     ]

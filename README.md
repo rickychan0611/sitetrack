@@ -34,10 +34,10 @@ Use one-day tasks for field fixes, cleaning, stock movement and custom jobs. In 
 Open Supervisor → Plan review & task generation. Select an authorized PDF or image up to 4 MB. Save an empty draft to attach it before entering jobs. Open the attachment and transcribe confirmed work. Each draft line contains a unit, trade, title and one or more steps. Example rows:
 
 ~~~text
-606 | Hardware | Laundry dummy lock | Fit lock; Check operation
-607 | Hardware | Bypass handle | Fit handle
-608 | Hardware | Strike plate | Fit plate; Check latch
-609 | Hardware | Bathroom hardware | Fit confirmed accessories
+606 | Door hardware | Laundry dummy lock | Fit lock; Check operation
+607 | Door hardware | Bypass handle | Fit handle
+608 | Door hardware | Strike plate | Fit plate; Check latch
+609 | Door hardware | Bathroom hardware | Fit confirmed accessories
 ~~~
 
 Replace, add or remove lines and save the draft again. Publish the reviewed jobs once. Publication appends jobs and preserves existing progress. Re-entering the same physical work in another draft can create duplicates. Review repeated floor coverage manually. The suffix mapping and unit layout dictionary are separate site data in lib/site.mjs.
