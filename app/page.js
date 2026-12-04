@@ -86,20 +86,65 @@ function DateInput({ value, defaultValue = "", onChange, ...rest }) {
     </span>
   );
 }
-const jobLabel = (t) => (t.oneDay ? t.floor + t.section : t.unit || "Site");
+// Which job cards are open. Kept in this browser so cards stay open
+// through the 4-second refresh and a page reload.
+const OPEN_KEY = "sitetrack-open-jobs";
+let openJobs = null;
+function openSet() {
+  if (!openJobs) {
+    try {
+      openJobs = new Set(JSON.parse(localStorage.getItem(OPEN_KEY) || "[]"));
+    } catch {
+      openJobs = new Set();
+    }
+  }
+  return openJobs;
+}
+function useOpenJob(id) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(openSet().has(id)), [id]);
+  const toggle = () => {
+    const set = openSet();
+    const next = !set.has(id);
+    if (next) set.add(id);
+    else set.delete(id);
+    try {
+      localStorage.setItem(OPEN_KEY, JSON.stringify([...set].slice(-300)));
+    } catch {}
+    setOpen(next);
+  };
+  return [open, toggle];
+}
+// Card header: big task title on the left, unit number + small section letter on the right.
+function JobHead({ t, open, toggle, meta }) {
+  const num = t.unit || (t.oneDay ? "Fl " + t.floor : "Site");
+  const letter = t.unit ? section(t.unit) : t.oneDay ? t.section : "";
+  return (
+    <button type="button" className="job-toggle" aria-expanded={open} onClick={toggle}>
+      <span className="job-chevron" aria-hidden="true">▸</span>
+      <span className="job-main">
+        <span className="job-name">{t.title}</span>
+        <span className="job-meta">{meta}</span>
+      </span>
+      <span className="job-unit" aria-label={letter ? "Unit " + num + ", section " + letter : num}>
+        {num}{letter && <small>/{letter}</small>}
+      </span>
+    </button>
+  );
+}
+const stepCount = (checked) => checked.filter(Boolean).length + "/" + checked.length;
 // Read-only card for a past day: status at the end of that day.
 function PastJob({ item }) {
   const { task: t, facts } = item;
+  const [open, toggle] = useOpenJob(t.id);
   return (
-    <article className="past-job">
-      <div className="job-head">
-        <span className="job-unit">{jobLabel(t)}</span>
-        <span className="job-title">
-          <h3>{t.title}</h3>
-          <small>{t.unit ? "Section " + section(t.unit) + " · " : ""}{t.kind}</small>
-        </span>
+    <article className={"job-card past-job" + (open ? " open" : "")}>
+      <JobHead t={t} open={open} toggle={toggle} meta={<>
         <span className={"ss-state ss-" + slug(facts.state)}>{facts.state}</span>
-      </div>
+        <span>{t.kind} · {stepCount(facts.checked)}</span>
+        {item.carried && <i className="ss-late" title="Carried over" />}
+      </>} />
+      {open && <div className="job-body">
       {t.location && <p>{t.location}</p>}
       {item.carried && <p className="carried"><i /> Carried over · from {shortDay(facts.when)}</p>}
       {!item.assigned && <p>Not assigned to you · you ticked items off</p>}
@@ -113,6 +158,7 @@ function PastJob({ item }) {
           </li>
         ))}
       </ul>
+      </div>}
     </article>
   );
 }
@@ -163,24 +209,22 @@ async function upload(file, kind) {
 }
 function Job({ t, actor, act }) {
   const mine = t.crew.includes(actor);
+  const [open, toggle] = useOpenJob(t.id);
+  const late = carried(t, day(new Date()));
   return (
-    <article>
-      <div className="job-head">
-        <span className="job-unit">{jobLabel(t)}</span>
-        <span className="job-title">
-          <h3>{t.title}</h3>
-          <small>
-            {t.unit ? "Section " + section(t.unit) + " · " : ""}
-            {t.kind}
-          </small>
-        </span>
-      </div>
+    <article className={"job-card" + (open ? " open" : "")}>
+      <JobHead t={t} open={open} toggle={toggle} meta={<>
+        <span className={"ss-state ss-" + slug(status(t))}>{status(t)}</span>
+        <span>{t.kind} · {stepCount(t.steps.map((x) => x.done))}</span>
+        {late && <i className="ss-late" title="Not done from an earlier day" />}
+      </>} />
+      {open && <div className="job-body">
       {(t.location || t.note) && (
         <p>
           {[t.location, t.note].filter(Boolean).join(" · ")}
         </p>
       )}
-      {carried(t, day(new Date())) && (
+      {late && (
         <p className="carried">
           <i /> Not done · from {shortDay(t.when)}
         </p>
@@ -253,6 +297,7 @@ function Job({ t, actor, act }) {
             </Form>
           </details>
         ))}
+      </div>}
     </article>
   );
 }

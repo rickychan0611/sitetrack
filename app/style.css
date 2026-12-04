@@ -708,3 +708,29 @@ main:has(.field-bar) .content .upkeep-row input { flex: 1; min-width: 0; margin:
 main:has(.field-bar) .content .upkeep-row button { flex: none; margin: 0 }
 .upkeep-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px }
 main:has(.field-bar) .content .upkeep-actions button { margin: 0 }
+
+/* ===== Collapsible job cards (My jobs) ===== */
+main:has(.field-bar) .content article.job-card { padding: 0; overflow: hidden }
+main:has(.field-bar) .content .job-card > .job-toggle {
+  display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 8px 12px;
+  width: 100%; min-height: 64px; margin: 0; padding: 12px 16px; text-align: left; font-weight: 450;
+  background: #fff; border: 0; border-radius: 0; box-shadow: none; color: #303030 }
+main:has(.field-bar) .content .job-card > .job-toggle:hover { background: #fafafa }
+.job-chevron { color: #8a8a8a; font-size: 12px; transition: transform .15s }
+.job-card.open .job-chevron { transform: rotate(90deg) }
+.job-main { display: grid; gap: 4px; min-width: 0 }
+.job-name { font-size: 18px; line-height: 24px; font-weight: 700; letter-spacing: -.01em; color: #303030; overflow-wrap: anywhere }
+.job-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; line-height: 16px; color: #616161 }
+.job-meta .ss-late { margin: 0 }
+.job-card .job-unit { justify-self: end; text-align: right; white-space: nowrap; font-size: 28px; line-height: 32px; font-weight: 700; letter-spacing: -.02em; color: #303030 }
+.job-card .job-unit small { margin-left: 1px; font-size: 14px; line-height: 1; font-weight: 600; color: #616161; letter-spacing: 0 }
+main:has(.field-bar) .content .job-card .job-body { padding: 12px 16px 16px; border-top: 1px solid #ebebeb }
+main:has(.field-bar) .content .job-card .job-body > :first-child { margin-top: 0 }
+main:has(.field-bar) .content .job-card .job-body > :last-child { margin-bottom: 0 }
+main:has(.field-bar) .content .job-card .job-body > button { margin: 0 8px 8px 0 }
+main:has(.field-bar) .content .job-card .job-body > details { margin: 0 }
+.job-card .past-steps { margin-top: 8px }
+@media (max-width: 360px) {
+  .job-name { font-size: 16px; line-height: 22px }
+  .job-card .job-unit { font-size: 24px; line-height: 28px }
+}
