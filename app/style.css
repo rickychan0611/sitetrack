@@ -781,3 +781,8 @@ main:has(.field-bar) .content .day-assign .day-assign-people > li > details > :n
 .day-assign-where { white-space: nowrap; font-weight: 700; color: #303030 }
 .day-assign-what { min-width: 0; overflow-wrap: anywhere; color: #303030 }
 main:has(.field-bar) .content .day-assign-done { font-size: 12px; font-weight: 550; color: #616161; letter-spacing: 0; white-space: nowrap }
+
+/* Supervisor status pop-up and button */
+.status-choices { display: grid; gap: 4px }
+.status-choices .assign-person .ss-state { margin: 0 }
+main:has(.field-bar) .content .job-card .job-body > .job-status-btn { margin: 0 0 12px }
