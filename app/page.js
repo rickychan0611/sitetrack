@@ -7,6 +7,7 @@ import {
   floorCategories,
   unitSteps,
   floorSteps,
+  swingDoorKeys,
   sections,
   status,
   carried,
@@ -459,6 +460,7 @@ function Takeoff({ s, admin, act, open }) {
       <div className="ss-body">
         <h4>Unit doors · whole building</h4>
         <Counts rows={Object.fromEntries(doorTypes.map((d) => [d.label, t.byType[d.label] || 0]))} />
+        <Counts rows={{ "Interior swing doors (Door installation)": doorTypes.filter((d) => swingDoorKeys.includes(d.key)).reduce((n, d) => n + (t.byType[d.label] || 0), 0) }} />
         <h4>Door hardware</h4>
         <Counts rows={{ ...t.hw, "Entry door closer": t.byType["Entry door"] || 0 }} />
         <h4>Bathroom hardware · {t.baths} bathrooms</h4>
