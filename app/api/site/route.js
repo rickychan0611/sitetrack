@@ -32,8 +32,8 @@ export async function POST(req) {
       r.cookies.delete("admin");
       return r;
     }
-    await change(a.rev, a, a.actor, allowed(req, "admin"));
-    return json({ ok: true });
+    const rev = await change(a.rev, a, a.actor, allowed(req, "admin"));
+    return json({ ok: true, rev });
   } catch (e) {
     return json({ error: e.message }, 400);
   }

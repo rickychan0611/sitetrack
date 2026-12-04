@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useRef, useCallback, memo } from "react";
 import {
+  apply,
   categories,
   sections,
   layouts,
@@ -1139,6 +1140,8 @@ export default function Page() {
     [filter, F] = useState(""),
     [msg, M] = useState(""),
     [busy, B] = useState(false);
+  const dataRef = useRef(null),
+    waiting = useRef(0);
   const gen = useRef(0),
     pending = useRef(false);
   async function refresh() {
@@ -1146,11 +1149,15 @@ export default function Page() {
       r = await fetch("/api/site", { cache: "no-store" }),
       j = await r.json();
     if (!r.ok && !j.locked) throw Error("Board unavailable");
-    if (n === gen.current) D(j);
+    if (n === gen.current) {
+      dataRef.current = j;
+      D(j);
+    }
   }
   useEffect(() => {
     A(localStorage.getItem("installer-name") || "");
     function poll() {
+      if (pending.current) return;
       refresh().catch(() =>
         M("Connection interrupted. Check again before editing."),
       );
@@ -1159,28 +1166,45 @@ export default function Page() {
     const i = setInterval(poll, 4000);
     return () => clearInterval(i);
   }, []);
-  async function act(a) {
-    if (pending.current) return false;
-    pending.current = true;
-    B(true);
-    try {
-      const r = await fetch("/api/site", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...a, actor, rev: data?.rev }),
-        }),
-        j = await r.json();
-      await refresh();
-      if (!r.ok) throw Error(j.error);
-      M("");
-      return true;
-    } catch (e) {
-      M(e.message);
-      return false;
-    } finally {
-      pending.current = false;
-      B(false);
-    }
+  const queue = useRef(Promise.resolve());
+  // Show the change at once (optimistic), then save in the background, one at a time.
+  function act(a) {
+    const cur = dataRef.current;
+    if (cur?.body)
+      try {
+        const body = apply(structuredClone(cur.body), a, actor, !!cur.admin);
+        gen.current++;
+        dataRef.current = { ...cur, body };
+        D(dataRef.current);
+      } catch {}
+    waiting.current++;
+    const run = async () => {
+      pending.current = true;
+      try {
+        const r = await fetch("/api/site", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...a, actor, rev: dataRef.current?.rev }),
+          }),
+          j = await r.json();
+        if (!r.ok) throw Error(j.error);
+        dataRef.current = { ...dataRef.current, rev: j.rev };
+        // Reload from the server only after the last queued save, so taps don't flicker back.
+        if (--waiting.current === 0) {
+          pending.current = false;
+          await refresh();
+        }
+        M("");
+        return true;
+      } catch (e) {
+        waiting.current--;
+        pending.current = waiting.current > 0;
+        M(e.message);
+        refresh().catch(() => {});
+        return false;
+      }
+    };
+    return (queue.current = queue.current.then(run, run));
   }
   const choose = (n) => {
     localStorage.setItem("installer-name", n);
@@ -1269,7 +1293,7 @@ export default function Page() {
             {s.deadline ? " · PROJECT DUE " + s.deadline : ""}
           </small>
           <h1>{menuLabels[tab]}</h1>
-          <fieldset disabled={busy} className="content">
+          <fieldset className="content">
             {tab === "Today" && (
               <>
                 <p>
