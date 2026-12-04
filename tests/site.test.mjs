@@ -26,7 +26,7 @@ test("section suffixes and layout are independent", () => {
   assert.equal(layouts["606"], layouts["609"]);
 });
 test("shared progress survives leave, undo and stale membership", () => {
-  const s = seed(),
+  const s = seed(true, "UTC", false),
     t = s.tasks[0],
     action = (op, actor, extra = {}) =>
       apply(s, { id: t.id, op, ...extra }, actor, false);
@@ -40,7 +40,7 @@ test("shared progress survives leave, undo and stale membership", () => {
   assert.equal(t.steps[0].done, false);
 });
 test("draft publication is protected, append-only and single-use", () => {
-  const s = seed(),
+  const s = seed(true, "UTC", false),
     a = {
       op: "draft",
       rows: [
@@ -64,7 +64,7 @@ test("date boundaries, separate extras and blocked work", () => {
     day(new Date("2026-12-04T03:00Z"), "America/Toronto"),
     "2026-12-03",
   );
-  const s = seed(),
+  const s = seed(true, "UTC", false),
     t = s.tasks[0];
   apply(s, { op: "block", id: t.id, note: "Missing stock" }, "Alex", false);
   apply(

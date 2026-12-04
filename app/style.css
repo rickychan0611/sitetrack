@@ -206,7 +206,7 @@ main.identity { max-width:1400px; padding:0 clamp(16px,4vw,68px) 48px; }
 .project-caption a:hover { text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:5px }
 .project-caption p { font-size:clamp(12px,1.1vw,16px); margin:7px 0 0; color:#585459 }
 .collaboration { color:#767174; font-size:26px; font-weight:400 }
-.partner { width:46%; height:auto; flex-shrink:0 }
+.partner { width:36%; height:auto; flex-shrink:0 }
 .roster { padding-top:clamp(6px,3vw,44px) }
 .roster h2 { margin:0; font-size:clamp(26px,3.2vw,48px); line-height:1.1; letter-spacing:-.045em; font-weight:600 }
 .roster p { color:#605c60; margin:10px 0 22px; font-size:16px }
@@ -260,9 +260,307 @@ main:has(.field-bar) small { font-size: .75rem; line-height: 1rem; letter-spacin
 .content label > :is(input:not([type=checkbox]), textarea, select) { margin-top: 4px }
 .content :is(button, summary, input:not([type=checkbox]), select) { min-height: 36px; padding-block: 6px }
 .field-drawer { padding: 16px }
-.field-drawer nav { margin: 12px 0; gap: 4px }
-.field-drawer nav button { min-height: 36px; padding: 8px 12px }
+.field-drawer nav { margin: 12px 0; gap: 4px; justify-content: stretch; grid-template-columns: 1fr }
+.field-drawer nav button { width: 100%; min-height: 36px; padding: 8px 12px }
 @media (max-width: 740px), (pointer: coarse) {
   .content :is(button, summary, input:not([type=checkbox]), select), .field-drawer nav button { min-height: 44px }
   .content :is(input:not([type=checkbox]), textarea, select) { font-size: 1rem }
 }
+
+/* Site status: Floor > Section > Category > Unit — sizes/spacing follow Shopify admin (Polaris) */
+.site-status { font-size: 13px; line-height: 20px; font-weight: 450; display: grid; gap: 8px }
+.site-status details { margin: 0; padding: 0; border: 1px solid #e3e3e3; border-radius: 12px; background: #fff; box-shadow: 0 1px 0 rgba(26,26,26,.07); overflow: hidden }
+.site-status details[open] > details { margin: 0 12px 8px }
+.site-status details[open] > details:first-of-type { margin-top: 4px }
+.site-status summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 0; margin: 0; cursor: pointer; list-style: none; border: 0; background: none }
+.site-status summary:hover { background: #f7f7f7 }
+.site-status details[open] > summary { border-bottom: 1px solid #ebebeb }
+.ss-units li > details[open] > summary { border-bottom: 0 }
+.site-status summary::-webkit-details-marker { display: none }
+.site-status summary > span:first-child::before { content: "▸"; display: inline-block; width: 16px; color: #8a8a8a; transition: transform .15s }
+.site-status details[open] > summary > span:first-child::before { transform: rotate(90deg) }
+.site-status summary small { font-size: 12px; line-height: 16px; font-weight: 450; color: #616161; text-align: right; letter-spacing: 0 }
+.ss-floor > summary { font-size: 14px; font-weight: 650; padding: 12px 16px }
+.ss-section > summary { font-size: 13px; font-weight: 650; padding: 10px 16px }
+.ss-category > summary { font-size: 13px; font-weight: 550; padding: 8px 16px }
+.ss-units { list-style: none; margin: 0; padding: 0 }
+.ss-units li { border-top: 1px solid #f1f1f1 }
+.ss-units li > details { border: 0; border-radius: 0; box-shadow: none; margin: 0 }
+.ss-units li > details > summary, .ss-unit-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 16px; font-size: 13px; font-weight: 450; min-height: 0 }
+.ss-unit-row { padding-left: 32px }
+.ss-units li > details > article { margin: 4px 16px 12px 32px }
+.ss-state { display: inline-block; font-size: 12px; line-height: 16px; font-weight: 550; padding: 2px 8px; border-radius: 8px; background: #f1f1f1; color: #616161; white-space: nowrap }
+.ss-assigned { background: #e0f0ff; color: #00527c }
+.ss-in-progress { background: #fff1e3; color: #8a4b00 }
+.ss-completed { background: #cdfee1; color: #0c5132 }
+.ss-blocked { background: #fedad9; color: #8e1f0b }
+.ss-body { padding: 8px 16px 12px }
+.ss-body h4 { margin: 12px 0 4px; font-size: 12px; line-height: 16px; font-weight: 650; color: #616161; text-transform: uppercase; letter-spacing: .04em }
+.ss-note { margin: 4px 0; font-size: 12px; line-height: 16px; color: #616161 }
+.ss-counts { list-style: none; margin: 0; padding: 0 16px 8px 32px; font-size: 13px }
+.ss-body .ss-counts { padding: 0 }
+.ss-counts li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid #f1f1f1 }
+.ss-counts b { font-weight: 650 }
+.ss-spec { display: grid; gap: 4px; padding: 8px 16px 12px; margin: 0; border: 0; background: none }
+.ss-spec label { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; font-size: 13px; font-weight: 450 }
+.ss-spec label small { display: block; font-size: 12px; color: #8a8a8a }
+.ss-spec input[type=number], .ss-metal input { width: 64px; min-height: 32px; padding: 4px 8px; font-size: 13px; text-align: right; border-radius: 8px }
+.ss-spec input:not([type=number]) { flex: 1; min-height: 32px; padding: 4px 8px; font-size: 13px; border-radius: 8px }
+.ss-spec button, .ss-metal button { min-height: 32px; padding: 4px 12px; font-size: 13px; border-radius: 8px; justify-self: start }
+.ss-metal { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; padding: 0; border: 0; background: none; font-size: 13px }
+.ss-metal span { flex: 1 }
+.site-status form.ss-spec { padding: 8px 16px 16px }
+.site-status form.ss-metal { padding: 0 }
+.site-status .ss-body form.ss-spec { padding: 4px 0 8px }
+.site-status .ss-counts { padding: 4px 16px 8px 32px }
+.site-status .ss-body .ss-counts { padding: 0 }
+.site-status .ss-units > li > details > article { margin: 4px 16px 12px 32px }
+.site-status .ss-body details.ss-bath-edit { margin: 8px 0 }
+.ss-types { padding: 4px 0 8px }
+.site-status .ss-types { display: grid; gap: 8px; padding: 12px }
+.site-status .ss-types > details { margin: 0 }
+.field-bar .hamburger { justify-items: start; margin-left: -6px }
+.materials > .ss-floor > summary { flex-wrap: wrap; row-gap: 2px }
+.materials > .ss-floor > summary > small { flex-basis: 100%; text-align: left; padding-left: 16px }
+.site-status summary { flex-wrap: wrap }
+.ss-who { flex-basis: 100%; display: flex; align-items: center; gap: 8px; padding-left: 16px; font-size: 12px; line-height: 16px; font-weight: 450; color: #616161 }
+.ss-who:has(.ss-crew:empty):not(:has(.ss-state)) { display: none }
+/* Tighter spacing for Site status */
+.site-status { gap: 6px }
+.ss-floor > summary { padding: 8px 12px }
+.ss-section > summary { padding: 6px 12px }
+.ss-category > summary { padding: 5px 12px }
+.site-status details[open] > details { margin: 0 8px 6px }
+.site-status details[open] > details:first-of-type { margin-top: 2px }
+.site-status summary { row-gap: 2px }
+.ss-who { padding-left: 16px; gap: 6px }
+.ss-state { padding: 1px 6px }
+.ss-units li > details > summary, .ss-unit-row { padding: 4px 12px }
+.site-status .ss-counts { padding: 2px 12px 6px 28px }
+.ss-counts li { padding: 2px 0 }
+.ss-body { padding: 6px 12px 8px }
+.site-status .ss-units > li > details > article { margin: 2px 12px 8px 28px }
+.ss-dates { flex-basis: 100%; padding-left: 16px; font-size: 12px; line-height: 16px; font-weight: 450; color: #616161 }
+.ss-meta { flex-basis: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 16px }
+.ss-meta .ss-who, .ss-meta .ss-dates { flex-basis: auto; padding-left: 0 }
+.ss-meta .ss-dates { margin-left: auto; text-align: right; white-space: nowrap }
+.ss-who { flex-wrap: wrap; gap: 4px 10px }
+.ss-person { display: inline-flex; align-items: center; gap: 5px; color: #303030 }
+.ss-person i { width: 8px; height: 8px; border-radius: 50%; flex: none }
+.ss-who:empty { display: none }
+.ss-meta .ss-who:empty { display: block }
+.ss-tasks { list-style: none; margin: 0; padding: 2px 12px 6px 28px; font-size: 13px }
+.ss-tasks li { padding: 4px 0; border-top: 1px solid #f1f1f1 }
+.ss-task-title { display: block; font-weight: 550 }
+.ss-task-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: #616161 }
+.ss-meta:has(.ss-dates:only-child) { justify-content: flex-end }
+.ss-items { list-style: none; margin: 0; padding: 0 10px 4px 24px; font-size: 12.5px; line-height: 16px }
+.ss-items li { display: grid; grid-template-columns: 14px 1fr auto 22px; align-items: center; gap: 6px; padding: 3px 0; border-top: 1px solid #f3f3f3 }
+.ss-items li:first-child { border-top: 0 }
+.ss-check { color: #8a8a8a; font-size: 11px; text-align: center }
+.ss-items li.done .ss-check { color: #0c7a43 }
+.ss-items li.blocked .ss-check { color: #b52212; font-weight: 700 }
+.ss-items li.done .ss-item-label { color: #616161 }
+.ss-item-who { display: flex; gap: 6px; font-size: 12px; color: #303030; white-space: nowrap }
+.ss-none { color: #b5b5b5 }
+.ss-items b { text-align: right; font-weight: 650 }
+.ss-units li > details > summary { padding: 3px 10px }
+.ss-items li { grid-template-columns: 14px 1fr auto }
+.ss-item-who { flex-wrap: wrap; justify-content: flex-end; gap: 2px 8px; max-width: 55% ; justify-self: end }
+.ss-items li:not(.done):not(.blocked) .ss-check { color: #e8820c; font-size: 10px }
+.ss-items li:not(.done):not(.blocked) .ss-check { font-size: 9px }
+.ss-items li:not(.done):not(.blocked) .ss-check { font-size: 10px }
+.ss-wip { margin-left: 6px; color: #e8820c; font-weight: 600; font-size: 12px }
+.ss-wip { color: #f5a65b; font-weight: 500 }
+.ss-floor-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 4px 12px 8px }
+.ss-floor-foot .ss-note { margin: 0 }
+.site-status form.ss-metal { gap: 4px; font-size: 12px; color: #616161; flex: none }
+.ss-metal span { flex: none }
+.site-status .ss-metal input { width: 3ch; min-height: 0; height: auto; padding: 0; border: 0; background: transparent; font: inherit; font-weight: 650; color: #303030; text-align: left; -moz-appearance: textfield; box-shadow: none }
+.site-status .ss-metal input::-webkit-inner-spin-button, .site-status .ss-metal input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0 }
+.site-status .ss-metal input:not(:disabled) { border-bottom: 1px dashed #b5b5b5; width: 4ch }
+.site-status .ss-metal button { min-height: 0; padding: 1px 8px; font-size: 12px }
+
+/* ===== Forms: Shopify admin (Polaris) style ===== */
+main:has(.field-bar) .content { font-size: 13px; line-height: 20px }
+main:has(.field-bar) .content :is(form, article, pre) { background: #fff; border: 1px solid #e3e3e3; border-radius: 12px; box-shadow: 0 1px 0 rgba(26,26,26,.07); padding: 16px; margin: 0 0 12px }
+main:has(.field-bar) .content details:not(.site-status details) { background: #fff; border: 1px solid #e3e3e3; border-radius: 12px; box-shadow: 0 1px 0 rgba(26,26,26,.07); padding: 0; margin: 0 0 12px; overflow: hidden }
+main:has(.field-bar) .content details:not(.site-status details) > summary { padding: 10px 16px; min-height: 0; font-size: 13px; font-weight: 650 }
+main:has(.field-bar) .content details:not(.site-status details) > :not(summary) { margin: 0; border: 0; border-top: 1px solid #ebebeb; border-radius: 0; box-shadow: none }
+main:has(.field-bar) .content :is(details, article) form { border: 0; box-shadow: none; border-radius: 0; padding: 12px 16px; margin: 0 }
+main:has(.field-bar) .content label { display: block; margin: 0 0 12px; font-size: 13px; line-height: 20px; font-weight: 450; color: #303030 }
+main:has(.field-bar) .content label > :is(input, select, textarea) { margin-top: 4px }
+main:has(.field-bar) .content :is(input:not([type=checkbox]):not([type=file]), select, textarea) {
+  display: block; width: 100%; min-height: 32px; padding: 6px 12px; font: inherit; font-size: 13px; line-height: 20px; color: #303030;
+  background: #fdfdfd; border: 1px solid #8a8a8a; border-top-color: #898f94; border-radius: 8px; box-shadow: none }
+main:has(.field-bar) .content textarea { min-height: 72px }
+main:has(.field-bar) .content :is(input, select, textarea):hover:not(:disabled) { border-color: #616161; background: #fafafa }
+main:has(.field-bar) .content :is(input, select, textarea):focus { outline: 2px solid #005bd3; outline-offset: 1px; border-color: #8a8a8a }
+main:has(.field-bar) .content :is(input, select, textarea):disabled { background: #f7f7f7; border-color: #e3e3e3; color: #8a8a8a }
+main:has(.field-bar) .content input[type=file] { font-size: 13px; margin-top: 4px }
+main:has(.field-bar) .content input::placeholder { color: #8a8a8a }
+main:has(.field-bar) .content button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; min-height: 32px; margin: 0 8px 0 0; padding: 6px 12px;
+  font: inherit; font-size: 13px; line-height: 20px; font-weight: 650; color: #303030; background: #fff;
+  border: 0; border-radius: 8px; box-shadow: 0 0 0 1px #e3e3e3 inset, 0 -1px 0 0 #b5b5b5 inset, 0 1px 0 0 rgba(0,0,0,.05); cursor: pointer }
+main:has(.field-bar) .content button:hover:not(:disabled) { background: #f7f7f7 }
+main:has(.field-bar) .content button:active:not(:disabled) { background: #f0f0f0; box-shadow: 0 2px 1px 0 rgba(26,26,26,.2) inset }
+main:has(.field-bar) .content :is(button.solid, button[type=submit], form > button:last-child:not([type=button])) {
+  color: #fff; background: #303030; box-shadow: 0 -1px 0 1px rgba(0,0,0,.8) inset, 0 0 0 1px #303030 inset, 0 .5px 0 1.5px #666 inset }
+main:has(.field-bar) .content :is(button.solid, button[type=submit], form > button:last-child:not([type=button])):hover:not(:disabled) { background: #1a1a1a }
+main:has(.field-bar) .content button:disabled { color: #b5b5b5; background: #f1f1f1; box-shadow: none; cursor: default }
+main:has(.field-bar) .content button:focus-visible { outline: 2px solid #005bd3; outline-offset: 1px }
+/* Checklist step toggles */
+main:has(.field-bar) .content .steps { display: grid; gap: 6px; margin: 8px 0 }
+main:has(.field-bar) .content .steps button { justify-content: flex-start; width: 100%; margin: 0; font-weight: 450 }
+main:has(.field-bar) .content .steps button[aria-pressed=true] { color: #0c5132; background: #cdfee1; box-shadow: 0 0 0 1px #8be2b4 inset }
+/* Job card text */
+main:has(.field-bar) .content article > small { font-size: 12px; color: #616161; letter-spacing: 0 }
+main:has(.field-bar) .content article h3 { margin: 2px 0 4px; font-size: 14px; line-height: 20px; font-weight: 650 }
+main:has(.field-bar) .content article p { margin: 0 0 4px; color: #616161 }
+/* Keep Site status compact controls as they are */
+main:has(.field-bar) .content .site-status form { background: none; border: 0; box-shadow: none; border-radius: 0 }
+main:has(.field-bar) .content .site-status form.ss-metal { padding: 0; margin: 0 }
+main:has(.field-bar) .content .site-status .ss-metal input { display: inline-block; width: 3ch; min-height: 0; padding: 0; border: 0; background: transparent; outline-offset: 2px }
+main:has(.field-bar) .content .site-status .ss-spec label { display: flex; margin: 0 }
+main:has(.field-bar) .content .site-status .ss-spec label > input { margin-top: 0 }
+main:has(.field-bar) .content .site-status .ss-spec input[type=number] { width: 64px; text-align: right }
+main:has(.field-bar) .content .site-status .ss-spec input:not([type=number]) { flex: 1 }
+main:has(.field-bar) .content input[type=file] { display: block; width: 100%; padding: 0; border: 0; background: none; min-height: 0 }
+main:has(.field-bar) .content input[type=file]::file-selector-button { margin-right: 8px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 650; color: #303030; background: #fff; border: 0; border-radius: 8px; box-shadow: 0 0 0 1px #e3e3e3 inset, 0 -1px 0 0 #b5b5b5 inset; cursor: pointer }
+.notice:empty { display: none }
+main:has(.field-bar) .notice { margin: 0 0 12px; padding: 8px 12px; font-size: 13px; line-height: 20px; color: #8e1f0b; background: #fee9e8; border-radius: 8px }
+/* Job card spacing */
+main:has(.field-bar) .content article { padding: 12px 16px }
+main:has(.field-bar) .content article > :last-child { margin-bottom: 0 }
+main:has(.field-bar) .content article .steps { margin: 8px 0 10px }
+main:has(.field-bar) .content article > button { margin: 0 8px 8px 0 }
+main:has(.field-bar) .content article > details { margin: 0 }
+main:has(.field-bar) .content > p:first-child { margin: 0 0 8px; font-size: 13px; color: #616161 }
+main:has(.field-bar) .content article > details:not(.site-status details):last-child { margin-bottom: 0 }
+/* Big checkboxes on checklist steps */
+main:has(.field-bar) .content .steps button { gap: 12px; min-height: 44px; padding: 8px 12px; text-align: left }
+.steps .box { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; border: 2px solid #8a8a8a; border-radius: 6px; background: #fff; font-size: 16px; font-weight: 800; line-height: 1; color: #fff }
+.steps button[aria-pressed=true] .box { background: #0c7a43; border-color: #0c7a43 }
+.steps button:disabled .box { border-color: #d4d4d4; background: #f7f7f7 }
+main:has(.field-bar) .content .steps button[aria-pressed=true] { color: #303030; background: #fff; box-shadow: 0 0 0 1px #e3e3e3 inset, 0 -1px 0 0 #b5b5b5 inset, 0 1px 0 0 rgba(0,0,0,.05) }
+.job-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px }
+.job-unit { font-size: 28px; line-height: 32px; font-weight: 700; letter-spacing: -.02em; color: #303030 }
+.job-title { display: flex; flex-direction: column }
+main:has(.field-bar) .content article .job-title h3 { margin: 0 }
+main:has(.field-bar) .content article .job-title small { font-size: 12px; line-height: 16px; color: #616161; font-weight: 450 }
+/* Step rows with reject / undo */
+main:has(.field-bar) .content .steps .step { position: relative; display: flex }
+main:has(.field-bar) .content .steps .step-check { flex: 1; padding-right: 76px }
+.steps .step.rejected .step-label { text-decoration: line-through; color: #8a8a8a }
+main:has(.field-bar) .content .steps .step-reject { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: auto; min-height: 0; margin: 0; padding: 2px 8px; font-size: 12px; font-weight: 550; color: #8e1f0b; background: #fff; box-shadow: 0 0 0 1px #f1c6c2 inset }
+main:has(.field-bar) .content .steps .step.rejected .step-reject { color: #303030; box-shadow: 0 0 0 1px #e3e3e3 inset, 0 -1px 0 0 #b5b5b5 inset }
+/* Item rows: label on top, names on a second row */
+.ss-items li { grid-template-columns: 14px 1fr; row-gap: 1px }
+.ss-items .ss-check { grid-row: 1; align-self: center }
+.ss-items .ss-item-label { grid-column: 2 }
+.ss-items .ss-item-who { grid-column: 2; justify-self: start; justify-content: flex-start; max-width: none; flex-wrap: wrap; gap: 2px 10px }
+.ss-items .ss-item-who:empty { display: none }
+/* Item rows: label + status on top, names below */
+.ss-items li { grid-template-columns: 1fr auto; column-gap: 8px }
+.ss-items .ss-item-label { grid-column: 1; grid-row: 1 }
+.ss-items .ss-item-state { grid-column: 2; grid-row: 1; text-align: right; white-space: nowrap; font-size: 12px }
+.ss-items .ss-item-who { grid-column: 1 / -1; grid-row: 2 }
+.ss-items .ss-wip { margin: 0 }
+.ss-done { color: #0c7a43; font-weight: 650; letter-spacing: .02em }
+.ss-blk { color: #b52212; font-weight: 650 }
+/* ===== Supervisor controls (Polaris) ===== */
+.admin { display: grid; gap: 12px }
+.admin-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px 8px 16px; font-size: 13px; color: #0c5132; background: #cdfee1; border-radius: 12px }
+main:has(.field-bar) .content .admin-bar button { margin: 0; min-height: 28px; padding: 4px 12px }
+main:has(.field-bar) .content .admin > details { margin: 0 }
+main:has(.field-bar) .content .admin > details > summary { display: flex; flex-direction: column; gap: 0; padding: 12px 16px; font-size: 14px; font-weight: 650; line-height: 20px; list-style: none; cursor: pointer }
+main:has(.field-bar) .content .admin > details > summary::-webkit-details-marker { display: none }
+main:has(.field-bar) .content .admin > details > summary small { font-size: 12px; line-height: 16px; font-weight: 450; color: #616161; letter-spacing: 0 }
+main:has(.field-bar) .content .admin > details > summary:hover { background: #f7f7f7 }
+main:has(.field-bar) .content .admin > details > form { padding: 16px }
+main:has(.field-bar) .content .admin > details > form > button:last-child { margin-top: 4px }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+main:has(.field-bar) .content .admin .admin-help { margin: 0; padding: 12px 16px 0; font-size: 13px; color: #616161; border: 0 }
+main:has(.field-bar) .content .admin form .admin-help { padding: 0; margin: -4px 0 12px; font-size: 12px }
+main:has(.field-bar) .content .admin .admin-draft { padding: 12px 16px 16px }
+main:has(.field-bar) .content .admin .admin-draft h3 { margin: 0 0 8px; font-size: 13px; font-weight: 650 }
+main:has(.field-bar) .content .admin .admin-draft p { margin: 0; padding: 6px 0; font-size: 13px; color: #303030; border-top: 1px solid #f1f1f1 }
+main:has(.field-bar) .content .admin .admin-draft button { margin-top: 12px }
+/* Crew picker as checkbox pills */
+main:has(.field-bar) .content fieldset.crew-pick { margin: 0 0 12px; padding: 0; border: 0; min-width: 0 }
+main:has(.field-bar) .content fieldset.crew-pick legend { padding: 0; margin-bottom: 6px; font-size: 13px; font-weight: 450; color: #303030 }
+main:has(.field-bar) .content fieldset.crew-pick label { display: inline-flex; align-items: center; gap: 6px; margin: 0 6px 6px 0; padding: 4px 10px; font-size: 13px; border-radius: 8px; box-shadow: 0 0 0 1px #e3e3e3 inset; cursor: pointer }
+main:has(.field-bar) .content fieldset.crew-pick label:has(input:checked) { background: #f1f1f1; box-shadow: 0 0 0 1px #8a8a8a inset }
+main:has(.field-bar) .content fieldset.crew-pick input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: #303030 }
+main:has(.field-bar) .content fieldset.crew-pick input[type=checkbox] { min-height: 0 !important; padding: 0 }
+main:has(.field-bar) .content .admin > details > summary { padding: 12px 16px; min-height: 0 }
+main:has(.field-bar) .content .admin > details > summary small { display: block; margin: 0 }
+/* Manage staff */
+.staff-list { list-style: none; margin: 0; padding: 4px 16px 0 }
+.staff-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #f1f1f1 }
+main:has(.field-bar) .content .staff-row input { flex: 1; min-width: 0; margin: 0 }
+.staff-row > small { flex: none; font-size: 12px; color: #616161 }
+.staff-me { padding: 2px 8px; border-radius: 8px; background: #f1f1f1 }
+main:has(.field-bar) .content .staff-row button { margin: 0; min-height: 28px; padding: 4px 10px; font-size: 12px }
+main:has(.field-bar) .content button.danger { color: #8e1f0b; box-shadow: 0 0 0 1px #f1c6c2 inset }
+main:has(.field-bar) .content button.danger:hover:not(:disabled) { background: #fee9e8 }
+.staff-row .ss-person i { width: 10px; height: 10px }
+/* Assign modal (Polaris) */
+.ss-items li.pickable { cursor: pointer; border-radius: 6px }
+.ss-items li.pickable:hover { background: #f7f7f7 }
+.assign-modal { width: min(420px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: 12px; box-shadow: 0 20px 20px -8px rgba(26,26,26,.28), 0 0 0 1px rgba(0,0,0,.06); color: #303030; font-size: 13px; line-height: 20px }
+.assign-modal::backdrop { background: rgba(0,0,0,.5) }
+.assign-modal form { margin: 0; padding: 0; border: 0; background: #fff }
+.assign-modal header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 16px; background: #f3f3f3; border-bottom: 1px solid #e3e3e3; color: #303030; margin: 0 }
+.assign-modal header strong { display: block; font-size: 14px; font-weight: 650 }
+.assign-modal header small { display: block; font-size: 12px; color: #616161 }
+.assign-modal header button { min-height: 28px; width: 28px; padding: 0; font-size: 18px; line-height: 1; border: 0; border-radius: 8px; background: transparent; cursor: pointer }
+.assign-modal header button:hover { background: #e3e3e3 }
+.assign-body { padding: 8px 16px 12px; display: grid }
+.assign-person { display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 4px; font-size: 13px; font-weight: 450; border-bottom: 1px solid #f1f1f1; cursor: pointer }
+.assign-person:hover { background: #f7f7f7 }
+.assign-person input { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: #303030 }
+.assign-person i { width: 10px; height: 10px; border-radius: 50% }
+.assign-date { display: block; margin: 12px 0 0; font-size: 13px; font-weight: 450 }
+.assign-date input { display: block; width: 100%; margin-top: 4px; min-height: 32px; padding: 6px 12px; font: inherit; font-size: 13px; border: 1px solid #8a8a8a; border-radius: 8px }
+.assign-modal footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid #e3e3e3 }
+.assign-modal footer button { min-height: 32px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 650; border: 0; border-radius: 8px; background: #fff; color: #303030; box-shadow: 0 0 0 1px #e3e3e3 inset, 0 -1px 0 0 #b5b5b5 inset; cursor: pointer; margin: 0 }
+.assign-modal footer button.solid { color: #fff; background: #303030; box-shadow: 0 -1px 0 1px rgba(0,0,0,.8) inset, 0 0 0 1px #303030 inset }
+main:has(.field-bar) .content .admin-tip { margin: 0; padding: 12px 16px; font-size: 13px; color: #303030; background: #fff; border: 1px solid #e3e3e3; border-radius: 12px }
+main:has(.field-bar) .content .assign-modal form { padding: 0; margin: 0; border: 0; border-radius: 0; box-shadow: none }
+main:has(.field-bar) .content .assign-modal .assign-person { display: flex; margin: 0; padding: 8px 4px }
+main:has(.field-bar) .content .assign-modal .assign-person input { display: inline-block; width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0 }
+main:has(.field-bar) .content .assign-modal .assign-person i { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50% }
+main:has(.field-bar) .content .assign-modal .assign-date { margin: 12px 0 0 }
+main:has(.field-bar) .content .assign-modal header { margin: 0; padding: 12px 16px }
+main:has(.field-bar) .content .assign-modal header button { width: 28px; min-height: 28px; padding: 0; margin: 0; box-shadow: none; background: transparent }
+main:has(.field-bar) .content .assign-modal footer button { margin: 0 }
+main:has(.field-bar) .content .admin-assign { padding: 8px }
+main:has(.field-bar) .content .admin-assign .ss-floor-foot { display: none }
+.ss-edit { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; min-height: 0 !important; margin: 0 0 0 4px !important; padding: 0 !important; vertical-align: middle; color: #616161; background: transparent !important; border: 0; border-radius: 6px; box-shadow: none !important; cursor: pointer }
+.ss-edit:hover { color: #303030; background: #e3e3e3 !important }
+.assign-note { margin: 8px 0 0; font-size: 12px; color: #616161 }
+main:has(.field-bar) .content .assign-modal .field-row { gap: 12px }
+main:has(.field-bar) .content .assign-modal .field-row .assign-date { margin: 4px 0 0 }
+/* Category-level assign button */
+.ss-category > summary .ss-assign { order: 2; margin: 0 0 0 auto !important; min-height: 0 !important; padding: 2px 10px !important; font-size: 12px !important; font-weight: 600; color: #303030; background: #fff !important; border-radius: 8px; box-shadow: 0 0 0 1px #e3e3e3 inset, 0 -1px 0 0 #b5b5b5 inset !important; cursor: pointer }
+.ss-category > summary .ss-assign:hover { background: #f7f7f7 !important }
+.ss-category > summary > span:first-child { order: 0 }
+.ss-category > summary > .ss-state { order: 3 }
+.ss-category > summary > .ss-meta { order: 4 }
+.assign-some { margin-left: auto; font-size: 12px; color: #8a8a8a }
+.site-status summary > .ss-title { display: inline-flex; align-items: center; gap: 8px }
+.site-status summary > .ss-title .ss-assign { order: 0; margin: 0 !important }
+.ss-units summary > .ss-title .ss-assign { padding: 0 8px !important; font-size: 11px !important; line-height: 18px }
+.site-status summary .ss-assign, .ss-units summary > .ss-title .ss-assign { height: 22px; min-height: 22px !important; padding: 0 10px !important; font-size: 12px !important; line-height: 22px !important; display: inline-flex; align-items: center }
+/* Not done from an earlier day */
+.ss-late { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: #e8820c; flex: none; vertical-align: middle }
+.ss-late-txt { color: #e8820c; font-weight: 650 }
+main:has(.field-bar) .content article .carried { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 4px; padding: 2px 8px; font-size: 12px; font-weight: 600; color: #8a4b00; background: #fff1e3; border-radius: 8px }
+.carried i { width: 8px; height: 8px; border-radius: 50%; background: #e8820c }
+/* Loading screen: spinner only */
+main.loading { display: grid; place-items: center; min-height: 100dvh; padding: 0; margin: 0; max-width: none }
+.spinner { width: 32px; height: 32px; border: 3px solid #e3e3e3; border-top-color: #303030; border-radius: 50%; animation: spin .7s linear infinite }
+@keyframes spin { to { transform: rotate(360deg) } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s } }

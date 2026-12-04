@@ -15,11 +15,11 @@ try {
   await p.goto(base);
   await button("Alex").click();
   await p.getByRole("heading", { name: "Today’s jobs" }).waitFor();
-  await button("☐ Fit casing").click();
-  await button("☑ Fit casing").waitFor();
+  await p.getByRole("button", { name: "Fit casing", exact: true, pressed: false }).click();
+  await p.getByRole("button", { name: "Fit casing", exact: true, pressed: true }).waitFor();
   await p.reload();
-  await button("☑ Fit casing").click();
-  await button("☐ Fit casing").waitFor();
+  await p.getByRole("button", { name: "Fit casing", exact: true, pressed: true }).click();
+  await p.getByRole("button", { name: "Fit casing", exact: true, pressed: false }).waitFor();
   const second = await browser.newContext();
   const j = await second.newPage();
   await j.goto(base);
@@ -30,8 +30,8 @@ try {
     .locator("article")
     .filter({ has: j.getByRole("heading", { name: "Entry casing" }) });
   await card.getByText("Join as helper").click();
-  await card.getByRole("button", { name: "☐ Fit casing" }).click();
-  await button("☑ Fit casing").waitFor({ timeout: 12000 });
+  await card.getByRole("button", { name: "Fit casing", pressed: false }).click();
+  await p.getByRole("button", { name: "Fit casing", exact: true, pressed: true }).waitFor({ timeout: 12000 });
   await card.getByText("Leave assignment").click();
   await card.getByText("Join as helper").waitFor();
   await p.getByText(/In progress · Alex ·/).waitFor({ timeout: 12000 });
@@ -50,7 +50,7 @@ try {
   await p.getByText("Bedroom / Door opening", { exact: true }).waitFor();
   await button("Open menu").click();
   await button("Supervisor").click();
-  await p.getByLabel("Supervisor key").fill("demo-supervisor");
+  await p.getByLabel("Supervisor key").fill("8808");
   await button("Unlock controls").click();
   await p.getByText("Plan review & task generation").click();
   await p
