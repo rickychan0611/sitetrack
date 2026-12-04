@@ -21,6 +21,10 @@ Open http://127.0.0.1:3000. Select Alex. The Supervisor tab displays the local d
 
 Open Board to claim or join jobs. Open Today for the selected person's dated list. A person can change only their own participation, and only participants can change steps or blockers. Switch name changes attribution. Supervisors set the crew and date together under Assign work. The project access key opens a managed site once per device. Name selection is attribution, while the independent supervisor key unlocks management for an hour.
 
+Today opens on the current day. Tap ← to look back at earlier days: each card shows what was assigned to you and how far it got by the end of that day. Tap → to come forward again (it stops at today).
+
+Supervisors can add one-day tasks from Supervisor → Assign work. Each floor section has + Add one-day task: enter a task or category name, pick the date (Today, Tomorrow, the next weekdays or any date) and tick the staff. The task appears only on that date, on the supervisor table and on the assigned people's Today list. It is never added to the permanent categories and never carries over. Past one-day tasks stay in that day's history; use Schedule again to put the same task on another day. The arrows above the table choose which day's one-day tasks are shown, including future days.
+
 Use Board → Punch item or extra work for field fixes, cleaning, stock movement and custom jobs. For 606–609, the A1 prototype records a room and wall side or door opening. Confirm actual site orientation before use. The location text can be edited, or entered directly for any unit. Dispatch shows planned work. Report shows current-day status including progress and blockers. Copy it for manual posting.
 
 ## Plan review

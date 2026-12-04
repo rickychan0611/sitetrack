@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { seed, apply, section, layouts, report, day, status, carried, taskStatuses } from "../lib/site.mjs";
+import { seed, apply, section, layouts, report, day, status, carried, taskStatuses, workOn } from "../lib/site.mjs";
 test("section suffixes and layout are independent", () => {
   assert.deepEqual(
     Array.from({ length: 16 }, (_, i) => section(String(601 + i))),
@@ -141,11 +141,51 @@ test("later crew changes and reopening preserve the prior day's report", () => {
   edit("step", {index: 0, done: true}, "2030-03-11T06:58Z");
   edit("step", {index: 1, done: true}, "2030-03-11T06:59Z");
   const closed = report(s, "2030-03-10");
-  assert.match(closed, /Sunday, March 10, 2030/);
+  assert.match(closed, /Date: Sun, Mar 10\n/);
   assert.match(closed, /On-site personnel: Alex\n/);
   assert.match(closed, /- Entry casing \(Unit 606\)/);
   edit("step", {index: 1, done: false}, "2030-03-11T07:01Z");
   edit("dispatch", {when: "2030-03-11", crew: ["Sam"]}, "2030-03-11T07:02Z");
   assert.equal(report(s, "2030-03-10"), closed);
   assert.match(report(s, "2030-03-11"), /On-site personnel: Sam\n\nNo completed work recorded/);
+});
+
+test("one-day tasks stay on their date, never carry over, and keep history", () => {
+  const s = seed(true, "UTC", false);
+  const at = (d) => new Date(d + "T18:00Z");
+  const add = { op: "oneDay", floor: "6", section: "D", title: "Clean hallway", when: "2030-05-01", crew: ["Jo"] };
+  assert.throws(() => apply(s, add, "Alex", false, at("2030-05-01")), /Supervisor/);
+  assert.throws(() => apply(s, { ...add, crew: [] }, "Alex", true, at("2030-05-01")), /at least one/);
+  apply(s, add, "Alex", true, at("2030-04-30"));
+  const t = s.tasks.at(-1);
+  assert.equal(t.oneDay, true);
+  assert.equal(t.when, "2030-05-01");
+  assert.equal(t.category, "One-day tasks");
+  assert.ok(!s.tasks.some((x) => x !== t && x.category === "Clean hallway"));
+  // Not on the list the day before, on the list that day, gone the day after.
+  assert.equal(workOn(s, "Jo", "2030-04-30").some((x) => x.task === t), false);
+  assert.equal(workOn(s, "Jo", "2030-05-01").some((x) => x.task === t), true);
+  assert.equal(carried(t, "2030-05-02"), false);
+  assert.equal(workOn(s, "Jo", "2030-05-02").some((x) => x.task === t), false);
+  // A past one-day task cannot be moved; it is scheduled again instead.
+  assert.throws(() => apply(s, { op: "dispatch", id: t.id, when: "2030-05-03", crew: ["Jo"] }, "Alex", true, at("2030-05-02")), /Schedule again/);
+  apply(s, { ...add, when: "2030-05-03" }, "Alex", true, at("2030-05-02"));
+  assert.equal(s.tasks.filter((x) => x.title === "Clean hallway").length, 2);
+});
+
+test("a person's day view shows that day's assignments and their completed steps", () => {
+  const s = seed(true, "UTC", false);
+  const t = s.tasks[0]; // 606 entry casing, Alex
+  const at = (d) => new Date(d + "T18:00Z");
+  t.when = "2030-06-01";
+  apply(s, { op: "step", id: t.id, index: 0, done: true }, "Alex", false, at("2030-06-01"));
+  apply(s, { op: "step", id: t.id, index: 1, done: true }, "Alex", false, at("2030-06-02"));
+  const d1 = workOn(s, "Alex", "2030-06-01").find((x) => x.task === t);
+  assert.deepEqual(d1.ticked, [0]);
+  assert.equal(d1.facts.state, "In progress");
+  const d2 = workOn(s, "Alex", "2030-06-02").find((x) => x.task === t);
+  assert.ok(d2.carried);
+  assert.deepEqual(d2.ticked, [1]);
+  assert.equal(d2.facts.state, "Completed");
+  assert.equal(workOn(s, "Alex", "2030-06-03").some((x) => x.task === t), false);
 });

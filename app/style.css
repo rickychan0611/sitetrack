@@ -577,3 +577,113 @@ main.loading { display: grid; place-items: center; min-height: 100dvh; padding: 
 
 .log-navigation { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .log-actions { display: flex; align-items: center; gap: .5rem; }
+
+/* ===== Day switcher (Today, Report, Supervisor table) ===== */
+.day-nav { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 8px; margin: 0 0 12px; padding: 8px; background: #fff; border: 1px solid #e3e3e3; border-radius: 12px; box-shadow: 0 1px 0 rgba(26,26,26,.07) }
+main:has(.field-bar) .content .day-nav > button { width: 44px; min-height: 44px; margin: 0; padding: 0; font-size: 18px }
+.day-nav-date { display: grid; justify-items: center; gap: 2px; min-width: 0; text-align: center }
+.day-nav-date strong { font-size: 14px; line-height: 20px; font-weight: 650; overflow-wrap: anywhere }
+.day-nav-date small { font-size: 12px; line-height: 16px; color: #616161; font-weight: 450; letter-spacing: 0 }
+main:has(.field-bar) .content .day-nav .day-nav-today { min-height: 0; margin: 0; padding: 0 8px; font-size: 12px; line-height: 20px; font-weight: 550; color: #005bd3; background: none; box-shadow: none }
+main:has(.field-bar) .content .day-summary { margin: 0 0 12px; font-size: 13px; color: #616161 }
+main:has(.field-bar) .content .empty { margin: 0; padding: 16px; text-align: center; color: #616161; background: #fff; border: 1px dashed #d4d4d4; border-radius: 12px }
+
+/* Past-day job cards (read only) */
+.past-job .job-head { align-items: flex-start }
+.past-job .job-head .ss-state { margin-left: auto }
+.past-steps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px }
+.past-steps li { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 8px 12px; border-radius: 8px; box-shadow: 0 0 0 1px #e3e3e3 inset; font-size: 13px }
+.past-steps .box { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 22px; height: 22px; border: 2px solid #d4d4d4; border-radius: 6px; font-size: 14px; font-weight: 800; color: #fff }
+.past-steps li.done .box { background: #0c7a43; border-color: #0c7a43 }
+.past-steps .step-label { flex: 1; min-width: 0; overflow-wrap: anywhere }
+.past-steps small { flex: none; padding: 2px 8px; font-size: 12px; color: #0c5132; background: #cdfee1; border-radius: 8px; letter-spacing: 0 }
+
+/* One-day tasks inside a floor section */
+.ss-oneday { margin: 4px 8px 8px; padding: 8px 12px; background: #fafafa; border: 1px dashed #d4d4d4; border-radius: 10px }
+.ss-oneday-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 650; color: #616161; text-transform: uppercase; letter-spacing: .03em }
+.ss-oneday ul { list-style: none; margin: 8px 0 0; padding: 0 }
+.ss-oneday li { display: grid; gap: 4px; padding: 8px 0; border-top: 1px solid #ebebeb }
+.ss-oneday-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; min-width: 0 }
+.ss-oneday-title { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere }
+.ss-oneday .ss-who { flex: 1 1 auto; flex-basis: auto; padding-left: 0 }
+.ss-oneday-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto }
+.ss-oneday .ss-note { margin: 8px 0 0 }
+main:has(.field-bar) .content .ss-oneday .ss-assign { height: 26px; min-height: 26px; margin: 0; padding: 0 10px; font-size: 12px; text-transform: none; letter-spacing: 0 }
+.assign-label { margin: 12px 0 4px; font-size: 13px; font-weight: 450 }
+.assign-modal footer button:disabled { opacity: .5; cursor: default }
+
+/* ===== Spacing fixes ===== */
+.content { margin: 0; min-width: 0 }
+main:has(.field-bar) > small { display: block }
+.log-actions { flex-wrap: wrap; margin: 0 0 12px }
+main:has(.field-bar) .content .log-actions button { margin: 0 }
+main:has(.field-bar) .content > span[role=status]:not(:empty) { display: block; margin: 0 0 12px; font-size: 13px; color: #0c5132 }
+main:has(.field-bar) .content > label { margin: 0 0 12px }
+main:has(.field-bar) .content > pre { margin: 0 0 12px }
+main:has(.field-bar) .content > article h3 { margin: 0 0 8px }
+main:has(.field-bar) .content > article > p:last-child { margin-bottom: 0 }
+main:has(.field-bar) .content > p:not(.day-summary):not(.empty) { margin: 0 0 12px; font-size: 13px; color: #616161 }
+main:has(.field-bar) .content > details > form { padding: 12px 16px 16px }
+main:has(.field-bar) .content details:not(.site-status details) > summary { list-style-position: inside }
+main:has(.field-bar) .content .admin > details > .staff-list + form { border-top: 0 }
+main:has(.field-bar) .content .admin > details > a { display: block; padding: 12px 16px 0 }
+main:has(.field-bar) .content .admin-assign { padding: 12px }
+main:has(.field-bar) .content .admin-assign .day-nav { box-shadow: none }
+.supervisor-task { margin: 8px 12px; padding: 12px; border: 1px solid #e3e3e3; border-radius: 10px; background: #fff; font-size: 13px }
+.supervisor-task legend { padding: 0 4px; font-weight: 650 }
+.supervisor-task > span { flex-basis: 100%; color: #616161 }
+main:has(.field-bar) .content .supervisor-task label { flex: 1 1 100%; margin: 0 }
+main:has(.field-bar) .content .supervisor-task button { margin: 0 }
+.site-status .ss-floor > div > article, .site-status .ss-floor > div > .supervisor-task { margin: 8px 12px }
+.ss-items { padding: 4px 12px 8px 24px }
+
+/* ===== Keep everything inside the screen on phones ===== */
+html, body { overflow-x: hidden }
+main, .content, .site-status, .admin, details, summary, article, form, fieldset, label, .ss-meta, .ss-title { min-width: 0; max-width: 100% }
+.site-status summary > * { min-width: 0 }
+.site-status summary > .ss-title { flex-wrap: wrap; overflow-wrap: anywhere }
+.ss-meta .ss-dates { white-space: normal }
+.ss-state { white-space: normal }
+.job-head { min-width: 0 }
+.job-title { min-width: 0; overflow-wrap: anywhere }
+.content p, .content h3, .content small, pre, .ss-item-label { overflow-wrap: anywhere }
+input, select, textarea { max-width: 100% }
+main:has(.field-bar) .content input[type=date] { min-width: 0; -webkit-appearance: none; appearance: none }
+.assign-modal { max-height: calc(100dvh - 32px); overflow: auto }
+.field-row { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)) }
+.staff-row { min-width: 0 }
+@media (max-width: 420px) {
+  main:has(.field-bar) .content .steps .step-check { padding-right: 72px }
+  .identity-layout { gap: 24px }
+  .partner { width: 30% }
+}
+/* Quick date chips in the assign pop-ups */
+.quick-dates { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0 }
+main:has(.field-bar) .content .quick-dates button, .quick-dates button { min-height: 32px; margin: 0; padding: 4px 10px; font: inherit; font-size: 12px; font-weight: 600; color: #303030; background: #fff; border: 0; border-radius: 8px; box-shadow: 0 0 0 1px #e3e3e3 inset, 0 -1px 0 0 #b5b5b5 inset; cursor: pointer }
+main:has(.field-bar) .content .quick-dates button[aria-pressed=true], .quick-dates button[aria-pressed=true] { color: #fff; background: #303030; box-shadow: 0 0 0 1px #303030 inset }
+.assign-modal .assign-label { margin: 12px 0 4px; font-size: 13px; font-weight: 600 }
+.assign-modal .assign-label:first-child { margin-top: 4px }
+
+/* ===== iPhone Safari: stop zoom-on-tap and over-wide date fields ===== */
+fieldset { min-inline-size: 0 }
+input[type=date] { display: block; min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none }
+input[type=date]::-webkit-date-and-time-value { text-align: left; margin: 0 }
+input[type=date]::-webkit-datetime-edit { padding: 0 }
+@media (max-width: 740px), (pointer: coarse) {
+  /* Safari zooms the whole page when a field's text is under 16px. */
+  html body :is(input:not([type=checkbox]):not([type=file]), select, textarea),
+  html body main:has(.field-bar) .content :is(input:not([type=checkbox]):not([type=file]), select, textarea),
+  html body .assign-modal input:not([type=checkbox]),
+  html body .site-status .ss-spec input { font-size: 16px }
+  html body .site-status .ss-metal input { font-size: 16px; width: 4ch }
+}
+
+/* Date fields: show "Fri, Dec 4" (no year); the real picker sits invisibly on top. */
+.date-input { position: relative; display: block; margin-top: 4px; min-width: 0 }
+.date-face { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 6px 12px; font-size: 13px; line-height: 20px; font-weight: 450; color: #303030; background: #fdfdfd; border: 1px solid #8a8a8a; border-radius: 8px }
+.date-face svg { flex: none; color: #616161 }
+.date-input:hover .date-face { background: #fafafa; border-color: #616161 }
+.date-input:has(input:focus-visible) .date-face { outline: 2px solid #005bd3; outline-offset: 1px }
+.date-input:has(input:disabled) .date-face { color: #8a8a8a; background: #f7f7f7; border-color: #e3e3e3 }
+html body .date-input input[type=date] { position: absolute !important; inset: 0 !important; display: block !important; width: 100% !important; height: 100% !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; opacity: 0 !important; border: 0 !important; cursor: pointer }
+@media (max-width: 740px), (pointer: coarse) { .date-face { min-height: 44px; font-size: 16px } }

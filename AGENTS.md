@@ -15,3 +15,27 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+## SiteTrack UI rules (read before any UI change)
+
+These apply to every screen, pop-up and new element. Check them before you finish.
+
+### Spacing
+- Every box gets inner padding: cards, panels, pop-ups and list blocks use 12–16px. Text must never touch a border.
+- Every element gets space from its neighbours: 8px between related items, 12px between blocks, 16–24px between sections. Never leave buttons, labels or inputs stacked with 0 gap.
+- Buttons in a row get `gap: 8px` (use flex + gap, not margins), and wrap on small screens.
+- New CSS goes at the end of `app/style.css`, scoped under `main:has(.field-bar) .content` when it must beat the existing form/button rules.
+
+### Mobile first (test at 320px, 360px and 390px wide)
+- Nothing may go past the screen edge. Use `min-width: 0` on flex/grid children, `flex-wrap: wrap` on rows, `overflow-wrap: anywhere` on long text, and no fixed widths wider than the screen.
+- Inputs, selects and textareas use 16px text on phones, or iPhone Safari zooms the page.
+- Tap targets are at least 44px tall on phones.
+- Pop-ups use `width: min(420px, calc(100vw - 32px))` and scroll inside if tall.
+
+### Dates
+- Show dates as short weekday + month + day with no year, e.g. "Fri, Dec 4". Use `formatSiteDay()` from `lib/site.mjs`.
+- Never show a raw `<input type="date">`; use the `DateInput` component in `app/page.js`, which shows the short date.
+- Anywhere a supervisor picks a work date, offer the `QuickDates` chips (Today, Tomorrow, next days) plus `DateInput`.
+
+### Check before finishing
+- Run `npm test`.
+- Open the changed screens at 390px wide, take a screenshot and look for missing padding and anything cut off.
