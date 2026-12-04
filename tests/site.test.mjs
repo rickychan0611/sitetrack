@@ -203,3 +203,22 @@ test("site cleaning & maintenance appears on every day's log", () => {
   apply(s, { op: "upkeep", items: ["Cleaned saw room.", "Emptied bins."] }, "Alex", true, at("2030-07-02"));
   assert.match(report(s, "2030-07-01"), /- Cleaned saw room\.\n- Emptied bins\.$/);
 });
+
+test("one-day tasks can be renamed, moved, removed; summary lists the day", async () => {
+  const { assignedOn } = await import("../lib/site.mjs");
+  const s = seed(true, "UTC", false);
+  const at = (d) => new Date(d + "T18:00Z");
+  apply(s, { op: "oneDay", floor: "6", section: "A", title: "Clean", when: "2030-08-02", crew: ["Jo"] }, "Alex", true, at("2030-08-01"));
+  const t = s.tasks.at(-1);
+  apply(s, { op: "oneDayEdit", id: t.id, title: "Clean saw room", when: "2030-08-03", crew: ["Jo", "Sam"] }, "Alex", true, at("2030-08-01"));
+  assert.equal(t.title, "Clean saw room");
+  assert.equal(t.when, "2030-08-03");
+  const sum = assignedOn(s, "2030-08-03", "2030-08-01");
+  assert.ok(sum.people.Jo.some((x) => x.task === t) && sum.people.Sam.some((x) => x.task === t));
+  assert.throws(() => apply(s, { op: "oneDayEdit", id: t.id, title: "X" }, "Jo", false, at("2030-08-01")), /Supervisor/);
+  // After its day, the name can change but the date cannot.
+  apply(s, { op: "oneDayEdit", id: t.id, title: "Cleaned saw room" }, "Alex", true, at("2030-08-05"));
+  assert.throws(() => apply(s, { op: "oneDayEdit", id: t.id, when: "2030-08-06" }, "Alex", true, at("2030-08-05")), /keep their date/);
+  apply(s, { op: "oneDayRemove", id: t.id }, "Alex", true, at("2030-08-05"));
+  assert.ok(!s.tasks.includes(t));
+});

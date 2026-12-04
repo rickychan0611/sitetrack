@@ -25,6 +25,7 @@ import {
   day,
   workOn,
   upkeepOf,
+  assignedOn,
 } from "../lib/site.mjs";
 const tabs = ["Today", "Board", "Materials", "Add", "Dispatch", "Report", "Supervisor"];
 const menuLabels = {
@@ -841,12 +842,13 @@ function OneDayModal({ d, staff, act, close }) {
           e.preventDefault();
           if (!ready) return;
           ref.current.close();
-          act({ op: "oneDay", floor: d.f, section: d.sec, title: title.trim(), when, crew });
+          if (d.id) act({ op: "oneDayEdit", id: d.id, title: title.trim(), when, crew });
+          else act({ op: "oneDay", floor: d.f, section: d.sec, title: title.trim(), when, crew });
         }}
       >
         <header>
           <div>
-            <strong>{d.again ? "Schedule again" : "Add one-day task"}</strong>
+            <strong>{d.id ? "Edit one-day task" : d.again ? "Schedule again" : "Add one-day task"}</strong>
             <small>Floor {d.f} · Section {d.sec}</small>
           </div>
           <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
@@ -859,11 +861,17 @@ function OneDayModal({ d, staff, act, close }) {
             <datalist id="oneday-names">{[...categories, "Cleaning", "Moving stock", "Touch-ups"].map((x) => <option key={x} value={x} />)}</datalist>
           </label>
           <p className="assign-label">Date · {shortDay(when)}</p>
-          <QuickDates value={when} set={W} from={day(new Date())} />
-          <label className="assign-date">
-            Or pick any date
-            <DateInput required value={when} onChange={(e) => W(e.target.value)} />
-          </label>
+          {d.past ? (
+            <p className="assign-note">This day has passed, so the date stays the same to keep its history. Use Schedule again to do it on another day.</p>
+          ) : (
+            <>
+              <QuickDates value={when} set={W} from={day(new Date())} />
+              <label className="assign-date">
+                Or pick any date
+                <DateInput required value={when} onChange={(e) => W(e.target.value)} />
+              </label>
+            </>
+          )}
           <p className="assign-label">Assign to</p>
           {staff.map((n) => (
             <label key={n} className="assign-person">
@@ -875,6 +883,13 @@ function OneDayModal({ d, staff, act, close }) {
           <p className="assign-note">Shows only on this date. It is not added to the permanent categories and does not carry over.</p>
         </div>
         <footer>
+          {d.id && (
+            <button type="button" className="danger footer-left" onClick={() => {
+              if (!confirm("Remove “" + d.title + "” on " + shortDay(d.when) + "? It will be taken off everyone's list and history.")) return;
+              ref.current.close();
+              act({ op: "oneDayRemove", id: d.id });
+            }}>Remove task</button>
+          )}
           <button type="button" onClick={() => ref.current.close()}>Cancel</button>
           <button className="solid" disabled={!ready}>Save</button>
         </footer>
@@ -883,7 +898,7 @@ function OneDayModal({ d, staff, act, close }) {
   );
 }
 // One-day tasks for one floor section on the selected day.
-function OneDayList({ tasks, assign, on, today, onAdd, onAgain, onPick }) {
+function OneDayList({ tasks, assign, on, today, onAdd, onAgain, onEdit }) {
   if (!assign && !tasks.length) return null;
   return (
     <div className="ss-oneday">
@@ -905,7 +920,7 @@ function OneDayList({ tasks, assign, on, today, onAdd, onAgain, onPick }) {
                 )) : "Nobody assigned"}</span>
                 {assign && (
                   <span className="ss-oneday-actions">
-                    {t.when >= today && <button type="button" className="ss-assign" onClick={() => onPick(t)}>Edit</button>}
+                    <button type="button" className="ss-assign" onClick={() => onEdit(t)}>Edit</button>
                     {status(t) !== "Completed" && <button type="button" className="ss-assign" onClick={() => onAgain(t)}>Schedule again</button>}
                   </span>
                 )}
@@ -1013,7 +1028,7 @@ const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filt
                   }>{() => [<OneDayList key="oneday" tasks={sOne} assign={assign} on={on} today={today}
                       onAdd={() => setOneDay({ f, sec, when: on < today ? today : on })}
                       onAgain={(t) => setOneDay({ f, sec, title: t.title, crew: t.crew, when: shiftDay(on < today ? today : on, 1), again: true })}
-                      onPick={setPick} />, ...[...categories, OTHER].map((c) => {
+                      onEdit={(t) => setOneDay({ f, sec, id: t.id, title: t.title, crew: t.crew, when: t.when, past: t.when < today })} />, ...[...categories, OTHER].map((c) => {
                     const inCat = (t) =>
                       c === OTHER ? t.kind !== "Install" : t.kind === "Install" && t.category === c;
                     const cJobs = sJobs.filter(inCat);
@@ -1217,6 +1232,65 @@ function UpkeepCard({ s, on, actor, admin, act }) {
     </section>
   );
 }
+// Supervisor: who is assigned what on the chosen day.
+const unitTag = (t) => {
+  const num = t.unit || (t.oneDay ? "Fl " + t.floor : "Site");
+  const letter = t.unit ? section(t.unit) : t.oneDay ? t.section : "";
+  return <span className="tag-unit">{num}{letter && <small>/{letter}</small>}</span>;
+};
+function DaySummary({ s, on, today }) {
+  const { people, open } = assignedOn(s, on, today);
+  const rows = Object.entries(people);
+  const jobs = new Set([...rows.flatMap(([, xs]) => xs), ...open].map((x) => x.task.id)).size;
+  const done = (xs) => xs.filter((x) => x.state === "Completed").length;
+  const working = rows.filter(([, xs]) => xs.length).length;
+  const list = (xs) => (
+    <ul className="day-assign-jobs">
+      {xs.map((x) => (
+        <li key={x.task.id}>
+          {unitTag(x.task)}
+          <span className="day-assign-title">{x.task.title}{x.task.oneDay && <small> · one-day</small>}</span>
+          <span className="day-assign-state">
+            {x.carried && <i className="ss-late" title="Carried over" />}
+            <span className={"ss-state ss-" + slug(x.state)}>{x.state}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <section className="day-assign" aria-label="Daily assign summary">
+      <div className="day-assign-head">
+        <strong>Daily assign summary</strong>
+        <small>{jobs} jobs · {working} of {rows.length} people working{open.length ? " · " + open.length + " unassigned" : ""}</small>
+      </div>
+      <ul className="day-assign-people">
+        {rows.map(([name, xs]) => (
+          <li key={name}>
+            <details>
+              <summary>
+                <span className="ss-person"><i style={{ background: dot(name) }} />{name}</span>
+                <span className="day-assign-count">{xs.length ? xs.length + " job" + (xs.length > 1 ? "s" : "") + " · " + done(xs) + " done" : "Nothing assigned"}</span>
+              </summary>
+              {xs.length ? list(xs) : <p className="ss-note">Free on this day.</p>}
+            </details>
+          </li>
+        ))}
+        {open.length > 0 && (
+          <li>
+            <details>
+              <summary>
+                <span className="ss-person"><i style={{ background: "#b5b5b5" }} />Unassigned</span>
+                <span className="day-assign-count">{open.length} job{open.length > 1 ? "s" : ""}</span>
+              </summary>
+              {list(open)}
+            </details>
+          </li>
+        )}
+      </ul>
+    </section>
+  );
+}
 // Supervisor: the cleaning & maintenance items printed on every day's log.
 function UpkeepEditor({ items, act }) {
   const [rows, R] = useState(items);
@@ -1376,6 +1450,7 @@ function Admin({ s, act, today, actor, card }) {
         </summary>
         <div className="admin-assign">
           <DayNav on={tableDay} today={today} set={setTableDay} label="Day shown for one-day tasks" />
+          <DaySummary s={s} on={tableDay} today={today} />
           <SiteStatus s={s} admin act={act} jobs={s.tasks} match={matchAll} card={card} filtering={false} assign on={tableDay} />
         </div>
       </details>
