@@ -466,10 +466,11 @@ test("a completed job can be reopened for a fix and finished again", async () =>
   // Notes from the supervisor and from people on the job.
   sup({ op: "addNote", id: t.id, text: "Bring the white caulk" }, "2026-12-08");
   apply(s, { op: "addNote", id: t.id, text: "Sill 2 cracked, needs new piece" }, "Jo", false, new Date("2026-12-08T18:00Z"));
-  assert.deepEqual(t.notes.map((n) => n.by), ["Alex", "Jo"]);
-  assert.throws(() => apply(s, { op: "noteRemove", id: t.id, index: 0 }, "Jo", false, new Date("2026-12-08T18:00Z")), /Only the person/);
-  apply(s, { op: "noteRemove", id: t.id, index: 1 }, "Jo", false, new Date("2026-12-08T18:00Z"));
-  assert.equal(t.notes.length, 1);
+  // Both reopens above also left their fix as notes, so whoever works on it sees them.
+  assert.deepEqual(t.notes.map((n) => n.text), ["Fix: Re-caulk sill 2", "Fix: Touch up paint", "Bring the white caulk", "Sill 2 cracked, needs new piece"]);
+  assert.throws(() => apply(s, { op: "noteRemove", id: t.id, index: 2 }, "Jo", false, new Date("2026-12-08T18:00Z")), /Only the person/);
+  apply(s, { op: "noteRemove", id: t.id, index: 3 }, "Jo", false, new Date("2026-12-08T18:00Z"));
+  assert.equal(t.notes.length, 3);
   if (outsider) assert.throws(() => apply(s, { op: "addNote", id: t.id, text: "x" }, outsider, false, new Date("2026-12-08T18:00Z")), /Join this job/);
   // A supervisor can note a unit that has no job record yet.
   sup({ op: "addNote", floor: "6", section: "D", category: "Baseboard", unit: "605", text: "Not ready: drywall repair" }, "2026-12-08");
@@ -519,4 +520,61 @@ test("Chinese translation of screen text; report and typed text stay", async () 
   assert.equal(pickLang("", ["zh-Hans-CA"]), "zh");
   assert.equal(pickLang("", ["en-CA", "zh-CN"]), "en");
   assert.equal(pickLang("en", ["zh-CN"]), "en");
+});
+
+test("photos and PDFs can be attached to notes and to a fix", () => {
+  const s = seed(true, "UTC", false);
+  const sup = (a, on = "2026-12-05") => apply(s, a, "Alex", true, new Date(on + "T18:00Z"));
+  sup({ op: "assignScope", floor: "6", section: "D", category: "Window sill", unit: "606", add: ["Sam"], when: "2026-12-05" });
+  const t = s.tasks.at(-1);
+  const pdf = { path: "doc-12345678-1234-1234-1234-123456789abc.pdf", name: "Deficiency list L6.pdf" };
+  // A file on its own is fine; a bad path is refused.
+  sup({ op: "addNote", id: t.id, file: pdf });
+  assert.deepEqual(t.notes[0].file, pdf);
+  assert.equal(t.notes[0].sup, true);
+  assert.throws(() => sup({ op: "addNote", id: t.id, file: { path: "../secret.pdf" } }), /Invalid file/);
+  assert.throws(() => sup({ op: "addNote", id: t.id }), /Write a note or attach/);
+  // Workers on the job can attach a photo too.
+  apply(s, { op: "addNote", id: t.id, text: "Crack here", file: { path: "doc-12345678-1234-1234-1234-123456789abd.jpg", name: "IMG_1.jpg" } }, "Sam", false, new Date("2026-12-05T18:00Z"));
+  assert.equal(t.notes[1].file.name, "IMG_1.jpg");
+  // Reopen for fix with the deficiency PDF: shows in the notes.
+  apply(s, { op: "allSteps", id: t.id, done: true }, "Sam", false, new Date("2026-12-05T18:00Z"));
+  sup({ op: "rework", id: t.id, note: "Items 3-5 on the list", file: pdf }, "2026-12-06");
+  assert.equal(t.rework.note, "Items 3-5 on the list");
+  assert.deepEqual(t.notes.at(-1), { text: "Fix: Items 3-5 on the list", by: "Alex", on: "2026-12-06", sup: true, file: pdf });
+});
+
+test("fixes are counted, and the overview lists every job on the site", async () => {
+  const { siteJobs, scopeSlots, floors } = await import("../lib/site.mjs");
+  const s = seed(true, "UTC", false);
+  const sup = (a, on) => apply(s, a, "Alex", true, new Date(on + "T18:00Z"));
+  sup({ op: "assignScope", floor: "6", section: "D", category: "Window sill", unit: "606", add: ["Sam"], when: "2026-12-05" }, "2026-12-05");
+  const t = s.tasks.at(-1);
+  apply(s, { op: "allSteps", id: t.id, done: true }, "Sam", false, new Date("2026-12-05T18:00Z"));
+  for (const [i, on] of ["2026-12-06", "2026-12-07"].entries()) {
+    sup({ op: "rework", id: t.id, note: "Fix " + (i + 1) }, on);
+    apply(s, { op: "fixDone", id: t.id }, "Sam", false, new Date(on + "T18:00Z"));
+  }
+  assert.equal(t.fixes.length, 2);
+  const all = siteJobs(s, "2026-12-07");
+  const slots = floors.reduce((n, f) => n + scopeSlots(s, { floor: f }).length, 0);
+  assert.equal(all.filter((x) => x.slot).length, slots);
+  const row = all.find((x) => x.t === t);
+  assert.equal(row.state, "Completed");
+  assert.equal(row.fixes, 2);
+  sup({ op: "rework", id: t.id, note: "Fix 3" }, "2026-12-08");
+  assert.equal(siteJobs(s, "2026-12-08").find((x) => x.t === t).state, "Fix needed");
+});
+
+test("Done then Undo puts the ticks back as they were", () => {
+  const s = seed(true, "UTC", false);
+  const t = s.tasks[0];
+  const at = new Date("2026-12-05T18:00Z");
+  apply(s, { op: "step", id: t.id, index: 0, done: true }, "Alex", false, at);
+  const before = t.steps.map((x) => x.done);
+  apply(s, { op: "allSteps", id: t.id, done: true }, "Alex", false, at);
+  assert.ok(t.steps.every((x) => x.done));
+  apply(s, { op: "setSteps", id: t.id, done: before }, "Alex", false, at);
+  assert.deepEqual(t.steps.map((x) => x.done), before);
+  assert.throws(() => apply(s, { op: "setSteps", id: t.id, done: [true] }, "Alex", false, at), /Join this job/);
 });
