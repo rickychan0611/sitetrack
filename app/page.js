@@ -2397,8 +2397,8 @@ export default function Page() {
               </>
             )}
             {tab === "Supervisor" && (
-              <p className="agent-note" data-agent-rules="/agent-rules.md">
-                <strong>AI agents:</strong> read the <a href="/agent-rules">assigning rules</a> before assigning any work.
+              <p className="agent-note" data-agent-rules="/agent-rules.md" data-agent-guide="/agent-guide.md">
+                <strong>AI agents:</strong> read the <a href="/agent-guide">app guide</a> and the <a href="/agent-rules">assigning rules</a> before assigning any work.
               </p>
             )}
             {tab === "Supervisor" &&

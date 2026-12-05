@@ -15,7 +15,7 @@ export default function AgentRules() {
           </li>
         ))}
       </ol>
-      <p className="rules-foot">Plain-text copy for AI agents: <a href="/agent-rules.md">/agent-rules.md</a></p>
+      <p className="rules-foot">Plain-text copy for AI agents: <a href="/agent-rules.md">/agent-rules.md</a> · How every feature works: <a href="/agent-guide">/agent-guide</a></p>
     </main>
   );
 }

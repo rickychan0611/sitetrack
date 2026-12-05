@@ -491,3 +491,15 @@ test("notes stay with the job across days, and a copied one-day task keeps them"
   sup({ op: "oneDay", title: "Clean saw room", floor: "6", section: "A", when: "2026-12-07", crew: ["Sam"], copyOf: od.id }, "2026-12-06");
   assert.deepEqual(s.tasks.at(-1).notes.map((n) => n.text), ["Dust bags in the van"]);
 });
+
+test("the AI agent guide covers every trade, level and page", async () => {
+  const { agentGuideMarkdown } = await import("../lib/agent-guide.mjs");
+  const { categories, floors } = await import("../lib/site.mjs");
+  const md = agentGuideMarkdown();
+  for (const c of categories) assert.ok(md.includes(c), c);
+  assert.ok(md.includes("Levels: " + floors.join(", ")));
+  for (const page of ["My jobs for today", "Site status", "Materials and room type", "Who is doing what today", "Send today's report", "Supervisor controls"])
+    assert.ok(md.includes(page), page);
+  for (const feature of ["Reopen for fix", "Fix done", "notes icon", "Copy to another date", "Already assigned", "Expand all", "Due date"])
+    assert.ok(md.includes(feature), feature);
+});
