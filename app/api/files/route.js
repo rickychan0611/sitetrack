@@ -12,21 +12,23 @@ export async function POST(req) {
     return new Response("Access required", { status: 403 });
   const form = await req.formData(),
     f = form.get("file"),
-    plan = form.get("kind") === "plan";
+    plan = form.get("kind") === "plan",
+    // Photos and PDFs attached to job notes (e.g. a deficiency list).
+    doc = form.get("kind") === "doc";
   if (plan && !allowed(req, "admin"))
     return new Response("Supervisor required", { status: 403 });
   if (
     !f ||
     !types[f.type] ||
-    (!plan && f.type === "application/pdf") ||
+    (!plan && !doc && f.type === "application/pdf") ||
     f.size > 4e6 ||
     !f.size
   )
-    return new Response("Choose JPG, PNG or plan PDF up to 4 MB", {
+    return new Response("Choose a JPG, PNG or PDF up to 4 MB", {
       status: 400,
     });
   const path =
-    (plan ? "plan" : "photo") + "-" + crypto.randomUUID() + "." + types[f.type];
+    (plan ? "plan" : doc ? "doc" : "photo") + "-" + crypto.randomUUID() + "." + types[f.type];
   if (demo) {
     await mkdir(".local/files", { recursive: true });
     await writeFile(".local/files/" + path, Buffer.from(await f.arrayBuffer()));
@@ -37,15 +39,17 @@ export async function GET(req) {
   const name = new URL(req.url).searchParams.get("name") || "";
   if (
     !allowed(req, "site") ||
-    !/^(plan|photo)-[a-f0-9-]{36}\.(pdf|jpg|png)$/.test(name) ||
+    !/^(plan|photo|doc)-[a-f0-9-]{36}\.(pdf|jpg|png)$/.test(name) ||
     (name.startsWith("plan") && !allowed(req, "admin"))
   )
     return new Response("Unavailable", { status: 403 });
+  // ?view=1 shows a job photo in the page (images only); everything else downloads.
+  const image = /\.(jpg|png)$/.test(name) && new URL(req.url).searchParams.get("view") === "1";
   const headers = {
     "Cache-Control": "private, no-store",
     "X-Content-Type-Options": "nosniff",
-    "Content-Disposition": "attachment",
-    "Content-Type": "application/octet-stream",
+    "Content-Disposition": image ? "inline" : "attachment",
+    "Content-Type": image ? (name.endsWith(".png") ? "image/png" : "image/jpeg") : "application/octet-stream",
   };
   try {
     if (demo)

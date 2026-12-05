@@ -905,3 +905,24 @@ main:has(.field-bar) .content .job-tools .fix-done { margin: 0; min-height: 40px
 /* Language button in the top bar */
 main:has(.field-bar) .field-bar .lang-btn, .lang-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; margin: 0 0 0 8px; padding: 0 10px; font: inherit; font-size: 13px; font-weight: 650; color: #303030; background: #fff; border: 0; border-radius: 18px; box-shadow: 0 0 0 1px #e3e3e3 inset; cursor: pointer; flex: none }
 .lang-btn svg { color: #616161 }
+
+/* Photos and PDFs on notes */
+.file-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0 }
+main:has(.field-bar) .content .file-btn, .file-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0; padding: 0 14px; font: inherit; font-size: 14px; font-weight: 600; color: #005bd3; background: #f1f8ff; border: 1px dashed #8cc2ff; border-radius: 10px; cursor: pointer }
+.file-chosen { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; font-size: 13px; color: #303030; overflow-wrap: anywhere }
+.note-file { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin: 6px 0 4px; color: #303030; text-decoration: none }
+.note-file.img img { display: block; width: 120px; height: 90px; object-fit: cover; border-radius: 8px; box-shadow: 0 0 0 1px #e3e3e3 }
+.note-file.img.small img { width: 48px; height: 36px; border-radius: 6px }
+.note-file.pdf { padding: 6px 10px; background: #fff; border-radius: 8px; box-shadow: 0 0 0 1px #e3e3e3 inset }
+.note-file.pdf.small { margin: 0; padding: 2px 8px }
+.pdf-badge { flex: none; padding: 1px 6px; font-size: 11px; font-weight: 800; color: #fff; background: #c70a24; border-radius: 4px }
+.note-file-name { min-width: 0; font-size: 13px; font-weight: 550; overflow-wrap: anywhere }
+.sup-note { display: flex; gap: 6px; align-items: flex-start; margin: 0; padding: 6px 10px; font-size: 13px; line-height: 18px; color: #303030; background: #f1f8ff; border-radius: 8px; overflow-wrap: anywhere }
+.sup-note .note-file { display: flex }
+input.file-input-hidden, main:has(.field-bar) .content input.file-input-hidden { display: none !important }
+.notes-list li { display: grid; gap: 6px }
+.notes-list li > p, .notes-list .note-file { margin: 0 }
+.note-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px }
+.notes-list .note-meta .danger-link { margin: 0 }
+.sup-note > span { display: grid; gap: 6px; min-width: 0 }
+.notes-list .danger-link, main:has(.field-bar) .content .notes-list .danger-link { color: #c70a24 }
