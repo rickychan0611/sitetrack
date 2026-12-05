@@ -565,3 +565,16 @@ test("fixes are counted, and the overview lists every job on the site", async ()
   sup({ op: "rework", id: t.id, note: "Fix 3" }, "2026-12-08");
   assert.equal(siteJobs(s, "2026-12-08").find((x) => x.t === t).state, "Fix needed");
 });
+
+test("Done then Undo puts the ticks back as they were", () => {
+  const s = seed(true, "UTC", false);
+  const t = s.tasks[0];
+  const at = new Date("2026-12-05T18:00Z");
+  apply(s, { op: "step", id: t.id, index: 0, done: true }, "Alex", false, at);
+  const before = t.steps.map((x) => x.done);
+  apply(s, { op: "allSteps", id: t.id, done: true }, "Alex", false, at);
+  assert.ok(t.steps.every((x) => x.done));
+  apply(s, { op: "setSteps", id: t.id, done: before }, "Alex", false, at);
+  assert.deepEqual(t.steps.map((x) => x.done), before);
+  assert.throws(() => apply(s, { op: "setSteps", id: t.id, done: [true] }, "Alex", false, at), /Join this job/);
+});

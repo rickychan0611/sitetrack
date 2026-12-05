@@ -252,6 +252,7 @@ async function upload(file, kind) {
 }
 function Job({ t, actor, act }) {
   const mine = everyone(t).includes(actor);
+  const [undoTicks, setUndoTicks] = useState(null);
   const [open, toggle] = useOpenJob(t.id);
   const today = day(new Date());
   const late = false;
@@ -285,11 +286,29 @@ function Job({ t, actor, act }) {
           </div>
         );
       })()}
+      {mine && !t.block && (() => {
+        // One tap finishes the whole job, without ticking items one by one.
+        // Undo puts back exactly what was ticked before.
+        const allDone = t.steps.every((x) => x.done);
+        if (t.rework) return (
+          <div className="job-quick">
+            <button type="button" className="quick-done" onClick={() => act({ op: "fixDone", id: t.id })}>✓ Fix done</button>
+          </div>
+        );
+        return (
+          <div className="job-quick">
+            {allDone
+              ? <><span className="quick-finished">✓ All done</span><button type="button" className="link-btn"
+                  onClick={() => { act(undoTicks ? { op: "setSteps", id: t.id, done: undoTicks } : { op: "allSteps", id: t.id, done: false }); setUndoTicks(null); }}>Undo</button></>
+              : <button type="button" className="quick-done" onClick={() => { setUndoTicks(t.steps.map((x) => x.done)); act({ op: "allSteps", id: t.id, done: true }); }}>✓ Done</button>}
+          </div>
+        );
+      })()}
       {open && <div className="job-body">
       {t.location && <p>{t.location}</p>}
       <div className="job-tools">
         <NotesButton t={t} act={act} actor={actor} title={t.title} label="Notes & files" />
-        {t.rework && mine && <button type="button" className="solid fix-done" onClick={() => act({ op: "fixDone", id: t.id })}>Fix done</button>}
+
       </div>
       {late && (
         <p className="carried">
@@ -304,24 +323,6 @@ function Job({ t, actor, act }) {
       )}
       <FileLink name={t.photo} />
       <div className="steps">
-        {t.steps.length > 1 && (() => {
-          // "All" box: ticks every item; tap again to clear. Shows – when only some are ticked.
-          const n = t.steps.filter((x) => x.done).length;
-          const all = n === t.steps.length, some = n > 0 && !all;
-          return (
-            <div className="step step-all">
-              <button
-                className="step-check"
-                disabled={!mine || (status(t) === "Blocked" && !all)}
-                aria-pressed={all ? "true" : some ? "mixed" : "false"}
-                onClick={() => act({ op: "allSteps", id: t.id, done: !all })}
-              >
-                <span className={"box" + (some ? " box-some" : "")} aria-hidden="true">{all ? "✓" : some ? "–" : ""}</span>
-                <span className="step-label">All</span>
-              </button>
-            </div>
-          );
-        })()}
         {t.steps.map((x, i) => (
           <div key={i} className="step">
             <button
