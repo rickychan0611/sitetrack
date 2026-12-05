@@ -39,3 +39,4 @@ These apply to every screen, pop-up and new element. Check them before you finis
 ### Check before finishing
 - Run `npm test`.
 - Open the changed screens at 390px wide, take a screenshot and look for missing padding and anything cut off.
+- **AI agents assigning work:** follow `lib/agent-rules.mjs` (shown at /agent-rules). Keep those rules in step when categories or assigning behaviour change.
