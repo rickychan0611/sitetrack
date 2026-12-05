@@ -253,6 +253,7 @@ async function upload(file, kind) {
 function Job({ t, actor, act }) {
   const mine = everyone(t).includes(actor);
   const [undoTicks, setUndoTicks] = useState(null);
+  const [cheer, setCheer] = useState(false);
   const [open, toggle] = useOpenJob(t.id);
   const today = day(new Date());
   const late = false;
@@ -318,7 +319,15 @@ function Job({ t, actor, act }) {
             {allDone
               ? <><span className="quick-finished">✓ Completed</span><button type="button" className="link-btn"
                   onClick={() => { act(undoTicks ? { op: "setSteps", id: t.id, done: undoTicks } : { op: "allSteps", id: t.id, done: false }); setUndoTicks(null); }}>Undo</button></>
-              : <button type="button" className="quick-done" onClick={() => { setUndoTicks(t.steps.map((x) => x.done)); act({ op: "allSteps", id: t.id, done: true }); }}>✓ All done</button>}
+              : <button type="button" className="quick-done" onClick={() => {
+                  setUndoTicks(t.steps.map((x) => x.done));
+                  act({ op: "allSteps", id: t.id, done: true });
+                  // A quick "well done" so people see the result straight away.
+                  setCheer(true);
+                  setTimeout(() => setCheer(false), 1600);
+                }}>✓ All done</button>}
+            {cheer && typeof document !== "undefined" && createPortal(
+              <div className="cheer" role="status"><span className="cheer-tick">✓</span><b>Nice work!</b><small>{t.title} done</small></div>, document.body)}
           </div>
         );
       })()}

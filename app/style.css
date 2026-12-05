@@ -1016,3 +1016,11 @@ main:has(.field-bar) .content .job-card .quick-done:hover, main:has(.field-bar) 
 .my-progress-top span { font-size: 13px; color: #616161 }
 .my-progress-bar { height: 10px; background: #f1f1f1; border-radius: 5px; overflow: hidden }
 .my-progress-bar i { display: block; height: 100%; background: #0c7a43; border-radius: 5px; transition: width .3s }
+/* "Nice work!" after All done */
+.cheer { position: fixed; left: 50%; bottom: 32px; z-index: 50; display: grid; justify-items: center; gap: 2px; min-width: 200px; max-width: calc(100vw - 32px); padding: 16px 24px; color: #fff; background: #0c7a43; border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.2); transform: translateX(-50%); animation: cheer-pop 1.6s ease forwards; text-align: center }
+.cheer-tick { font-size: 36px; line-height: 1; font-weight: 900; animation: cheer-tick .5s ease }
+.cheer b { font-size: 18px }
+.cheer small { font-size: 13px; opacity: .9; overflow-wrap: anywhere }
+@keyframes cheer-pop { 0% { opacity: 0; transform: translate(-50%, 20px) scale(.9) } 12% { opacity: 1; transform: translate(-50%, 0) scale(1.03) } 20% { transform: translate(-50%, 0) scale(1) } 80% { opacity: 1 } 100% { opacity: 0; transform: translate(-50%, 10px) } }
+@keyframes cheer-tick { 0% { transform: scale(.3) } 70% { transform: scale(1.2) } 100% { transform: scale(1) } }
+@media (prefers-reduced-motion: reduce) { .cheer, .cheer-tick { animation: none } }
