@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useRef, useCallback, memo } from "react";
 import { createPortal } from "react-dom";
+import { trPadded, pickLang } from "../lib/i18n.mjs";
 import {
   apply,
   categories,
@@ -135,7 +136,7 @@ function JobHead({ t, open, toggle, meta }) {
     <button type="button" className="job-toggle" aria-expanded={open} onClick={toggle}>
       <span className="job-chevron" aria-hidden="true">▸</span>
       <span className="job-main">
-        <span className="job-name">{t.title}</span>
+        <span className="job-name" translate={t.oneDay ? "no" : undefined}>{t.title}</span>
         {t.steps.length > 0 && !(t.steps.length === 1 && t.steps[0].label === "Complete") && (
           <span className="job-items">
             {t.steps.slice(0, 3).map((x) => x.label).join(" · ")}{t.steps.length > 3 ? " · +" + (t.steps.length - 3) + " more" : ""}
@@ -245,7 +246,7 @@ function Job({ t, actor, act }) {
         return (
           <div className="job-callouts">
             {t.rework && <p className="job-fix">Fix needed: {t.rework.note}</p>}
-            {supToday.map((n, i) => <p key={i} className="sup-note"><NoteIcon /> <span><b>{n.by}:</b> {n.text}</span></p>)}
+            {supToday.map((n, i) => <p key={i} className="sup-note"><NoteIcon /> <span><b>{n.by}:</b> <span translate="no">{n.text}</span></span></p>)}
           </div>
         );
       })()}
@@ -493,7 +494,7 @@ function MetalEditor({ f, n, admin, act }) {
         act({ op: "metal", floor: f, count: v });
       }}
     >
-      <span>Metal doors (hallway, stairs{f === "1" ? ", entrance" : ""})</span>
+      <span>{"Metal doors (hallway, stairs" + (f === "1" ? ", entrance" : "") + ")"}</span>
       <input
         type="number"
         min="0"
@@ -1140,7 +1141,7 @@ function NotesModal({ t, scope, act, actor, admin, title, close }) {
             <ul className="notes-list">
               {notes.map((n, i) => (
                 <li key={i}>
-                  <p>{n.text}</p>
+                  <p translate="no">{n.text}</p>
                   <small>{n.by} · {shortDay(n.on)}</small>
                   {(admin || n.by === actor) && <button type="button" className="link-btn danger-link" onClick={() => setRemoving(i)}>Remove</button>}
                 </li>
@@ -1165,7 +1166,7 @@ function NotesModal({ t, scope, act, actor, admin, title, close }) {
 function LatestNote({ t }) {
   const n = t?.notes?.at(-1);
   if (!n) return null;
-  return <span className="latest-note"><NoteIcon /> <b>{n.by}:</b> {n.text}{t.notes.length > 1 ? " (+" + (t.notes.length - 1) + ")" : ""}</span>;
+  return <span className="latest-note"><NoteIcon /> <b>{n.by}:</b> <span translate="no">{n.text}</span>{t.notes.length > 1 ? " (+" + (t.notes.length - 1) + ")" : ""}</span>;
 }
 // Reopen completed work for a fix. With onPlain, also offers "Assign only".
 function ReworkModal({ count, title, onReopen, onPlain, close }) {
@@ -1408,7 +1409,7 @@ function OneDayList({ tasks, assign, on, today, onAdd, onAgain, onEdit, onStatus
             return (
               <li key={t.id}>
                 <div className="ss-oneday-row">
-                  <span className="ss-oneday-title">{t.title} <small className="ref">{taskRef(t)}</small></span>
+                  <span className="ss-oneday-title"><span translate="no">{t.title}</span> <small className="ref">{taskRef(t)}</small></span>
                   <NotesButton t={t} act={act} actor={actor} admin={assign} title={t.title} />
                   <span className={"ss-state ss-" + slug(status(t))}>{status(t)}</span>
                   {assign && (
@@ -2096,7 +2097,126 @@ function Admin({ s, act, today, actor, card }) {
     </div>
   );
 }
-function FieldMenu({actor, project, tab, navigate, logout}) {
+// Simplified Chinese: swaps English screen text for Chinese as it appears, and
+// puts it back when switched to English. Skips the report text (<pre>), inputs,
+// and anything marked translate="no" (notes, one-day task names: what people typed).
+function useTranslate(lang) {
+  useEffect(() => {
+    document.documentElement.lang = lang === "zh" ? "zh-Hans" : "en";
+    if (lang !== "zh") return;
+    const touched = new Set();
+    const text = new WeakMap();
+    const attrs = new WeakMap();
+    const busy = new WeakSet();
+    const busyAttr = new WeakMap();
+    const skip = (el) => !el || !!el.closest('pre, textarea, script, style, [translate="no"]');
+    const en = (node) => {
+      const r = text.get(node);
+      return r && node.nodeValue === r.shown ? r.en : node.nodeValue;
+    };
+    const put = (node, orig, shown) => {
+      text.set(node, { en: orig, shown });
+      touched.add(node);
+      if (node.nodeValue !== shown) {
+        busy.add(node);
+        node.nodeValue = shown;
+      }
+    };
+    const doEl = (el) => {
+      if (!el || el.nodeType !== 1 || el.closest('script, style, [translate="no"]')) return;
+      const kids = skip(el) ? [] : [...el.childNodes];
+      const texts = kids.filter((k) => k.nodeType === 3);
+      if (texts.length > 1 && kids.length === texts.length) {
+        // Text split by React into pieces ("17 jobs", " for ", "Ricky"…): translate as one.
+        const ens = texts.map(en);
+        const whole = trPadded(ens.join(""));
+        if (whole != null) {
+          put(texts[0], ens[0], whole);
+          texts.slice(1).forEach((k, i) => put(k, ens[i + 1], ""));
+        } else texts.forEach((k, i) => put(k, ens[i], trPadded(ens[i]) ?? ens[i]));
+      } else texts.forEach((k) => {
+        const e = en(k);
+        put(k, e, trPadded(e) ?? e);
+      });
+      for (const a of ["placeholder", "aria-label", "title"]) {
+        if (!el.hasAttribute(a) || el.closest('[translate="no"]')) continue;
+        const map = attrs.get(el) || {};
+        const cur = el.getAttribute(a);
+        const orig = map[a] && cur === map[a].shown ? map[a].en : cur;
+        const shown = trPadded(orig) ?? orig;
+        map[a] = { en: orig, shown };
+        attrs.set(el, map);
+        touched.add(el);
+        if (cur !== shown) {
+          busyAttr.set(el, (busyAttr.get(el) || 0) + 1);
+          el.setAttribute(a, shown);
+        }
+      }
+    };
+    const walk = (node) => {
+      if (node.nodeType === 3) return doEl(node.parentElement);
+      if (node.nodeType !== 1) return;
+      doEl(node);
+      node.querySelectorAll("*").forEach(doEl);
+    };
+    walk(document.body);
+    const mo = new MutationObserver((records) => {
+      for (const m of records) {
+        if (m.type === "characterData") {
+          if (busy.has(m.target)) busy.delete(m.target);
+          else doEl(m.target.parentElement);
+        } else if (m.type === "childList") {
+          m.addedNodes.forEach(walk);
+          if (m.target.nodeType === 1) doEl(m.target);
+        } else if (m.type === "attributes") {
+          const k = busyAttr.get(m.target) || 0;
+          if (k) busyAttr.set(m.target, k - 1);
+          else doEl(m.target);
+        }
+      }
+    });
+    mo.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["placeholder", "aria-label", "title"] });
+    return () => {
+      mo.disconnect();
+      // Back to English.
+      for (const node of touched) {
+        if (node.nodeType === 3) {
+          const r = text.get(node);
+          if (r && node.nodeValue === r.shown) node.nodeValue = r.en;
+        } else {
+          const map = attrs.get(node) || {};
+          for (const [a, r] of Object.entries(map)) if (node.getAttribute(a) === r.shown) node.setAttribute(a, r.en);
+        }
+      }
+    };
+  }, [lang]);
+}
+const LANG_KEY = "sitetrack-lang";
+function useLang() {
+  const [lang, setLang] = useState("en");
+  useEffect(() => {
+    let saved = "";
+    try { saved = localStorage.getItem(LANG_KEY) || ""; } catch {}
+    setLang(pickLang(saved, navigator.languages?.length ? navigator.languages : [navigator.language]));
+  }, []);
+  const toggle = () => setLang((l) => {
+    const next = l === "zh" ? "en" : "zh";
+    try { localStorage.setItem(LANG_KEY, next); } catch {}
+    return next;
+  });
+  useTranslate(lang);
+  return [lang, toggle];
+}
+function LangButton({ lang, toggle }) {
+  return (
+    <button type="button" className="lang-btn" translate="no" onClick={toggle}
+      aria-label={lang === "zh" ? "Switch to English" : "切换到中文"} title={lang === "zh" ? "English" : "中文"}>
+      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16Zm2.9 9H7.1c.2 2.3 1.2 4.3 2.9 5.4 1.7-1.1 2.7-3.1 2.9-5.4ZM5.6 11H4.1a6 6 0 0 0 3.8 4.6A9.4 9.4 0 0 1 5.6 11Zm10.3 0h-1.5c-.2 1.7-.9 3.3-2.3 4.6a6 6 0 0 0 3.8-4.6ZM7.9 4.4A6 6 0 0 0 4.1 9h1.5c.2-1.7.9-3.3 2.3-4.6ZM10 3.6C8.3 4.7 7.3 6.7 7.1 9h5.8c-.2-2.3-1.2-4.3-2.9-5.4Zm2.1.8c1.4 1.3 2.1 2.9 2.3 4.6h1.5a6 6 0 0 0-3.8-4.6Z"/></svg>
+      <span>{lang === "zh" ? "EN" : "中文"}</span>
+    </button>
+  );
+}
+function FieldMenu({actor, project, tab, navigate, logout, lang, toggleLang}) {
   const drawer = useRef(null);
   const [open, setOpen] = useState(false);
   function close() { drawer.current.close(); }
@@ -2106,6 +2226,7 @@ function FieldMenu({actor, project, tab, navigate, logout}) {
       <span/><span/><span/>
     </button>
     <strong>Hi, {actor}</strong>
+    <LangButton lang={lang} toggle={toggleLang} />
     <dialog ref={drawer} className="field-drawer" aria-label="Site navigation"
       onClose={() => setOpen(false)} onClick={e => { if(e.target === drawer.current && e.clientX >= drawer.current.getBoundingClientRect().right) close(); }}>
       <div className="drawer-title"><strong>{project}</strong><button aria-label="Close menu" onClick={close}>&times;</button></div>
@@ -2116,6 +2237,7 @@ function FieldMenu({actor, project, tab, navigate, logout}) {
   </header>;
 }
 export default function Page() {
+  const [lang, toggleLang] = useLang();
   const [data, D] = useState(null),
     [actor, A] = useState(""),
     [tab, T] = useState("Today"),
@@ -2218,7 +2340,7 @@ export default function Page() {
       </main>
     ) : (
     <main className={s && !s.staff.includes(actor) ? "identity" : undefined}>
-      {s?.staff.includes(actor) ? <FieldMenu actor={actor} project={s.name} tab={tab}
+      {s?.staff.includes(actor) ? <FieldMenu lang={lang} toggleLang={toggleLang} actor={actor} project={s.name} tab={tab}
         navigate={k => { T(k); M(""); }}
         logout={async () => { if(await act({op:"lock"})) choose(""); }} /> : (
       <header>

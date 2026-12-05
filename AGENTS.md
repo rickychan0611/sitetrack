@@ -41,3 +41,4 @@ These apply to every screen, pop-up and new element. Check them before you finis
 - Open the changed screens at 390px wide, take a screenshot and look for missing padding and anything cut off.
 - **AI agents assigning work:** follow `lib/agent-rules.mjs` (shown at /agent-rules). Keep those rules in step when categories or assigning behaviour change.
 - **Guide for AI agents:** `lib/agent-guide.mjs` (shown at /agent-guide) explains every feature. Update it in the same change whenever a feature, button name or page changes.
+- **Chinese translation:** screen text is translated from `lib/i18n.mjs`. When you add or change English screen text, add its Simplified Chinese there (exact text, or a pattern for text with numbers/dates/names). Mark what people type with `translate="no"`.

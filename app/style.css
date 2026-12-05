@@ -901,3 +901,7 @@ main:has(.field-bar) .content .job-tools .fix-done { margin: 0; min-height: 40px
 .guide-toc { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 0 0 20px }
 .guide-toc a { padding: 4px 10px; font-size: 13px; color: #005bd3; background: #f1f8ff; border-radius: 8px; text-decoration: none }
 .rules-page, .rules-page li, .rules-page p { font-weight: 400 } .rules-page h1, .rules-page h2 { font-weight: 700 }
+
+/* Language button in the top bar */
+main:has(.field-bar) .field-bar .lang-btn, .lang-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; margin: 0 0 0 8px; padding: 0 10px; font: inherit; font-size: 13px; font-weight: 650; color: #303030; background: #fff; border: 0; border-radius: 18px; box-shadow: 0 0 0 1px #e3e3e3 inset; cursor: pointer; flex: none }
+.lang-btn svg { color: #616161 }

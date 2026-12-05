@@ -503,3 +503,20 @@ test("the AI agent guide covers every trade, level and page", async () => {
   for (const feature of ["Reopen for fix", "Fix done", "notes icon", "Copy to another date", "Already assigned", "Expand all", "Due date"])
     assert.ok(md.includes(feature), feature);
 });
+
+test("Chinese translation of screen text; report and typed text stay", async () => {
+  const { tr, trPadded, pickLang } = await import("../lib/i18n.mjs");
+  assert.equal(tr("Door casing"), "门套");
+  assert.equal(tr("Sat, Dec 5"), "12月5日 周六");
+  assert.equal(tr("Level 6 · Section A · Door casing"), "6 层 · A 区 · 门套");
+  assert.equal(tr("3 of 4 items"), "4 项中完成 3 项");
+  assert.equal(tr("17 jobs for Ricky today"), "Ricky 今天有 17 项工作");
+  assert.equal(tr("Sill 2"), "窗台板 2");
+  assert.equal(tr("Privacy lock · Bathroom door"), "隐私锁 · 浴室门");
+  assert.equal(tr("Clean saw room"), null); // what people typed stays
+  assert.equal(trPadded(" Today "), " 今天 ");
+  assert.equal(pickLang("", ["zh-CN", "en"]), "zh");
+  assert.equal(pickLang("", ["zh-Hans-CA"]), "zh");
+  assert.equal(pickLang("", ["en-CA", "zh-CN"]), "en");
+  assert.equal(pickLang("en", ["zh-CN"]), "en");
+});

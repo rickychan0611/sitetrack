@@ -23,6 +23,8 @@ Open Board to claim or join jobs. Open Today for the selected person's dated lis
 
 Today opens on the current day. Tap ← to look back at earlier days: each card shows what was assigned to you and how far it got by the end of that day. Tap → to come forward again (it stops at today).
 
+Language: Simplified Chinese or English, picked from the phone's language; the 中文 / EN button in the top bar switches and is remembered on that phone. The daily report text, notes and one-day task names stay as typed. Translations live in lib/i18n.mjs.
+
 Notes: every job has a notes icon. Supervisors and anyone on the job can add notes; they stay with the job across days and copies, and the supervisor's notes for today show straight on the worker's card. Completed work can be reopened for a fix (when assigning it again, or ⋮ → Reopen for fix): it shows "Fix needed" with the note and stays In progress until someone taps Fix done; earlier completion days stay in the history.
 
 Assignments are kept per day: each job records who is on it for each date, so planning tomorrow never changes today, and past days stay as they were (past dates can't be assigned). Every job has a short ID (e.g. 612-DH, L6-MC, OD-12), an optional due date and an optional note. In Supervisor → Assign work each unit row, each level's metal-door row and each one-day task has a ⋮ menu (Assign, Status, Mark done, Notes & due date, Copy to another date, Remove with a confirmation). Use the Find box and Expand all / Collapse all to get around the table. The app warns when the same person is given the same work twice on the same day; several people on one job is fine. The daily report lists completed work, unfinished work, blockers with reasons, due items, per-person totals and the next day's plan.
