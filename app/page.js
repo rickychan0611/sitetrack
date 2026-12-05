@@ -1975,10 +1975,54 @@ const unitTag = (t) => {
   const letter = t.unit ? section(t.unit) : t.oneDay ? t.section : "";
   return <span className="tag-unit">{num}{letter && <small>/{letter}</small>}</span>;
 };
+// One job's checklist for the supervisor: tick or untick items that someone
+// missed, or all at once, without leaving the list.
+function ItemsSheet({ task, staff, act, close }) {
+  const ref = useRef(null);
+  const [statusOpen, setStatusOpen] = useState(false);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  const t = task;
+  const all = t.steps.every((x) => x.done);
+  return (
+    <dialog ref={ref} className="assign-modal" onClose={(e) => { e.stopPropagation(); close(); }}
+      onClick={(e) => { e.stopPropagation(); if (e.target === ref.current) ref.current.close(); }}>
+      {statusOpen && <StatusModal task={t} staff={staff} act={act} close={() => setStatusOpen(false)} />}
+      <header>
+        <div>
+          <strong>{t.unit ? "Unit " + t.unit + " · " : ""}<span translate={t.oneDay ? "no" : undefined}>{t.title}</span></strong>
+          <small>{taskRef(t)} · {status(t)} · {itemCount([t])}</small>
+        </div>
+        <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
+      </header>
+      <div className="assign-body">
+        <p className="assign-note">Tap an item to tick or untick it.</p>
+        <ul className="items-sheet">
+          {t.steps.map((x, i) => (
+            <li key={i}>
+              <button type="button" className={"items-row" + (x.done ? " on" : "")} aria-pressed={x.done}
+                onClick={() => act({ op: "step", id: t.id, index: i, done: !x.done })}>
+                <span className="box" aria-hidden="true">{x.done ? "✓" : ""}</span>
+                <span>{x.label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <footer>
+        <button type="button" className="footer-left" onClick={() => act({ op: "allSteps", id: t.id, done: !all })}>{all ? "Untick all" : "Tick all"}</button>
+        <button type="button" onClick={() => setStatusOpen(true)}>Status</button>
+        <button type="button" className="solid" onClick={() => ref.current.close()}>Done</button>
+      </footer>
+    </dialog>
+  );
+}
 // Jobs in one summary line: tap Status on any to change it right there.
 function JobsSheet({ title, tasks, staff, act, close }) {
   const ref = useRef(null);
   const [pick, setPick] = useState(null);
+  const [items, setItems] = useState(null);
   useEffect(() => {
     ref.current?.showModal();
   }, []);
@@ -1986,8 +2030,9 @@ function JobsSheet({ title, tasks, staff, act, close }) {
     <dialog ref={ref} className="assign-modal" onClose={(e) => { e.stopPropagation(); close(); }}
       onClick={(e) => { e.stopPropagation(); if (e.target === ref.current) ref.current.close(); }}>
       {pick && <StatusModal task={pick} staff={staff} act={act} close={() => setPick(null)} />}
+      {items && <ItemsSheet task={tasks.find((x) => x.id === items) || tasks[0]} staff={staff} act={act} close={() => setItems(null)} />}
       <header>
-        <div><strong>{title}</strong><small>{plural(tasks.length, "job")} · tap Status to change one</small></div>
+        <div><strong>{title}</strong><small>{plural(tasks.length, "job")} · Items to tick, Status to change</small></div>
         <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
       </header>
       <ul className="jobs-sheet">
@@ -1999,6 +2044,8 @@ function JobsSheet({ title, tasks, staff, act, close }) {
               <small className="ref">{taskRef(t)}</small>
             </span>
             <span className={"ss-state ss-" + slug(status(t))}>{t.rework ? "Fix needed" : status(t)}</span>
+            <span className="jobs-sheet-items">{itemCount([t])}</span>
+            <button type="button" className="ss-assign" onClick={() => setItems(t.id)}>Items</button>
             <button type="button" className="ss-assign" onClick={() => setPick(t)}>Status</button>
           </li>
         ))}
@@ -2085,6 +2132,7 @@ function Overview({ s, act, admin, today }) {
   const [who, setWho] = useState("");
   const [limit, setLimit] = useState(60);
   const [pick, setPick] = useState(null);
+  const [items, setItems] = useState(null);
   const all = siteJobs(s, today);
   const count = (xs, st) => xs.filter((x) => x.state === st).length;
   const onJob = (x, n) => !!x.t && everyone(x.t).includes(n);
@@ -2101,6 +2149,9 @@ function Overview({ s, act, admin, today }) {
       {pick && (pick.t
         ? <StatusModal task={s.tasks.find((x) => x.id === pick.t.id) || pick.t} staff={s.staff} act={act} close={() => setPick(null)} />
         : <ScopeStatusModal s={s} scope={{ floor: pick.slot.floor || pick.floor, section: pick.slot.unit ? section(pick.slot.unit) : "", category: pick.slot.category, unit: pick.slot.unit || "" }} act={act} close={() => setPick(null)} />)}
+      {items && s.tasks.find((x) => x.id === items) && (
+        <ItemsSheet task={s.tasks.find((x) => x.id === items)} staff={s.staff} act={act} close={() => setItems(null)} />
+      )}
       <p className="ov-help">Tap a number to show those jobs. Tap again to show all.</p>
       <div className="ov-chips" role="group" aria-label="Status filter">
         {chip("All", all.length, !state && !fixed, () => { setState(""); setFixed(false); })}
@@ -2162,6 +2213,7 @@ function Overview({ s, act, admin, today }) {
                 {x.fixes > 0 && <span className="fixed-chip">Fixed ×{x.fixes}</span>}
                 {x.t && <span className="ov-items">{itemCount([x.t])}</span>}
                 {who.length > 0 && <span className="ov-who">{who.join(", ")}</span>}
+                {admin && x.t && <button type="button" className="ss-assign ov-items-btn" onClick={() => setItems(x.t.id)}>Items</button>}
                 {admin && <button type="button" className="ss-assign" onClick={() => setPick(x)}>Status</button>}
               </div>
             </li>
