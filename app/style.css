@@ -807,3 +807,16 @@ main:has(.field-bar) .content .steps .box.box-some { background: #303030; border
 .assign-modal header > div { flex: 1; min-width: 0 }
 .assign-modal header > div small { display: block; overflow-wrap: anywhere }
 .assign-modal header > button { flex: none }
+
+/* AI agent rules: note in Supervisor controls + the rules page */
+main:has(.field-bar) .content .agent-note { margin: 0 0 12px; padding: 12px 16px; font-size: 13px; line-height: 20px; color: #303030; background: #f1f8ff; border: 1px solid #c6e2ff; border-radius: 12px }
+.agent-note a { color: #005bd3; font-weight: 600 }
+.rules-page { max-width: 680px; margin: 0 auto; padding: 24px 16px 48px; font-family: inherit; color: #303030; background: #fff; min-height: 100dvh; box-sizing: border-box }
+.rules-back { display: inline-block; margin-bottom: 16px; font-size: 14px; color: #005bd3; text-decoration: none }
+.rules-page h1 { margin: 0 0 8px; font-size: 22px; line-height: 28px }
+.rules-intro { margin: 0 0 20px; font-size: 15px; line-height: 22px; color: #616161 }
+.rules-list { margin: 0; padding: 0 0 0 24px; display: grid; gap: 16px }
+.rules-list h2 { margin: 0 0 6px; font-size: 16px; line-height: 22px }
+.rules-list ul { margin: 0; padding: 0 0 0 18px; display: grid; gap: 4px; font-size: 14px; line-height: 21px; overflow-wrap: anywhere }
+.rules-foot { margin: 24px 0 0; padding-top: 16px; border-top: 1px solid #ebebeb; font-size: 13px; color: #616161 }
+.rules-list ul, .rules-intro, .rules-foot { font-weight: 400 }

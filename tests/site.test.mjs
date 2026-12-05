@@ -311,3 +311,11 @@ test("supervisor assigns and sets status for a whole level, section, category or
   apply(s, { op: "step", id: t.id, index: 0, done: true }, "Alex", true, at);
   assert.equal(t.steps[0].done, true);
 });
+
+test("assigning rules for AI agents list every fixed category", async () => {
+  const { agentRulesMarkdown } = await import("../lib/agent-rules.mjs");
+  const { categories } = await import("../lib/site.mjs");
+  const md = agentRulesMarkdown();
+  for (const c of categories) assert.ok(md.includes(c), c);
+  assert.match(md, /Nothing carries over/);
+});

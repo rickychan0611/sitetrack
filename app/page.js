@@ -1960,6 +1960,11 @@ export default function Page() {
 
               </>
             )}
+            {tab === "Supervisor" && (
+              <p className="agent-note" data-agent-rules="/agent-rules.md">
+                <strong>AI agents:</strong> read the <a href="/agent-rules">assigning rules</a> before assigning any work.
+              </p>
+            )}
             {tab === "Supervisor" &&
               (data.admin ? (
                 <Admin s={s} act={act} today={today} actor={actor} card={card} />
