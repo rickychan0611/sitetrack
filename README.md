@@ -23,6 +23,8 @@ Open Board to claim or join jobs. Open Today for the selected person's dated lis
 
 Today opens on the current day. Tap ← to look back at earlier days: each card shows what was assigned to you and how far it got by the end of that day. Tap → to come forward again (it stops at today).
 
+Taps on checklists update the screen at once; saves are combined so fast or double taps send only the net change (about 0.7 s after the last tap, or when the app is hidden). The open page is kept in the address (#overview, #supervisor…), so a reload stays on it and Back works.
+
 Language: Simplified Chinese or English, picked from the phone's language; the 中文 / EN button in the top bar switches and is remembered on that phone. The daily report text, notes and one-day task names stay as typed. Translations live in lib/i18n.mjs.
 
 Site overview (menu): the whole site in one place with filter buttons per status, a per-level table, level/trade filters, and a Status button per job for supervisors. In the Daily assign summary, tap a line to change its jobs' status. Can't do (replaces Reject): workers stop a job with a reason and photo; it shows in red for the supervisor (Clear) until it can go ahead. Finished fixes are counted (Fixed ×2).
