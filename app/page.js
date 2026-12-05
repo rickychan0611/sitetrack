@@ -2593,7 +2593,7 @@ export default function Page() {
   const [lang, toggleLang] = useLang();
   const [data, D] = useState(null),
     [actor, A] = useState(""),
-    [tab, T] = useState("Today"),
+    [tab, setTab] = useState("Today"),
     [reportDay, setReportDay] = useState(""),
     [workDay, setWorkDay] = useState(""),
     [copyFeedback, setCopyFeedback] = useState(null),
@@ -2627,8 +2627,27 @@ export default function Page() {
     return () => clearInterval(i);
   }, []);
   const queue = useRef(Promise.resolve());
+  // The open page is kept in the address (e.g. #overview), so a reload stays on it
+  // and the phone's Back button works.
+  const T = useCallback((k) => {
+    setTab(k);
+    try {
+      const h = "#" + k.toLowerCase();
+      if (location.hash !== h) history.pushState(null, "", k === "Today" ? location.pathname + location.search : h);
+    } catch {}
+  }, []);
+  useEffect(() => {
+    const read = () => {
+      const k = tabs.find((x) => "#" + x.toLowerCase() === location.hash.toLowerCase());
+      setTab(k || "Today");
+    };
+    read();
+    window.addEventListener("popstate", read);
+    return () => window.removeEventListener("popstate", read);
+  }, []);
   // Show the change at once (optimistic), then save in the background, one at a time.
-  function act(a) {
+  // Show a change on screen at once.
+  function local(a) {
     const cur = dataRef.current;
     if (cur?.body)
       try {
@@ -2637,12 +2656,64 @@ export default function Page() {
         dataRef.current = { ...cur, body };
         D(dataRef.current);
       } catch {}
+  }
+  // Checklist taps are combined: the screen updates on every tap, but the
+  // server only gets the net change after taps stop for a moment (so a fast
+  // double tap sends nothing, and ten quick ticks send one burst).
+  const ticks = useRef(new Map());
+  const TICK_OPS = ["step", "allSteps", "setSteps"];
+  function flushTicks(id) {
+    const ids = id ? [id] : [...ticks.current.keys()];
+    for (const k of ids) {
+      const p = ticks.current.get(k);
+      if (!p) continue;
+      clearTimeout(p.timer);
+      ticks.current.delete(k);
+      const t = dataRef.current?.body?.tasks.find((x) => x.id === k);
+      if (!t) continue;
+      const final = t.steps.map((x) => x.done);
+      const changed = final.map((d, i) => (d !== p.base[i] ? i : -1)).filter((i) => i >= 0);
+      if (!changed.length) {
+        if (!ticks.current.size && !waiting.current) pending.current = false;
+        continue;
+      }
+      // Whole checklist changed to one value: one request; otherwise one per item.
+      if (changed.length === final.length && final.every((d) => d === final[0])) send({ op: "allSteps", id: k, done: final[0] });
+      else for (const i of changed) send({ op: "step", id: k, index: i, done: final[i] });
+    }
+  }
+  useEffect(() => {
+    // Don't lose taps when the app is closed or hidden.
+    const out = () => document.visibilityState === "hidden" && flushTicks();
+    window.addEventListener("pagehide", () => flushTicks());
+    document.addEventListener("visibilitychange", out);
+    return () => document.removeEventListener("visibilitychange", out);
+  }, []);
+  function act(a) {
+    if (TICK_OPS.includes(a.op) && a.id) {
+      const t = dataRef.current?.body?.tasks.find((x) => x.id === a.id);
+      if (t) {
+        let p = ticks.current.get(a.id);
+        if (!p) ticks.current.set(a.id, (p = { base: t.steps.map((x) => x.done) }));
+        pending.current = true; // no server refresh may undo the taps meanwhile
+        local(a);
+        clearTimeout(p.timer);
+        p.timer = setTimeout(() => flushTicks(a.id), 700);
+        return Promise.resolve(true);
+      }
+    }
+    flushTicks(); // anything else saves after pending ticks, in order
+    local(a);
+    return send(a);
+  }
+  function send(a) {
     waiting.current++;
     const run = async () => {
       pending.current = true;
       try {
         const r = await fetch("/api/site", {
             method: "POST",
+            keepalive: true, // still delivered if the app is closed right after a tap
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ ...a, actor, rev: dataRef.current?.rev }),
           }),
@@ -2669,7 +2740,7 @@ export default function Page() {
   const choose = (n) => {
     localStorage.setItem("installer-name", n);
     A(n);
-    T("Today");
+    if (!n) T("Today");
     M("");
   };
   const s = data?.body;
