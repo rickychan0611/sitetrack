@@ -926,3 +926,62 @@ input.file-input-hidden, main:has(.field-bar) .content input.file-input-hidden {
 .notes-list .note-meta .danger-link { margin: 0 }
 .sup-note > span { display: grid; gap: 6px; min-width: 0 }
 .notes-list .danger-link, main:has(.field-bar) .content .notes-list .danger-link { color: #c70a24 }
+
+/* Rejected items: red, clear, not struck through */
+.steps .step.rejected .step-label { text-decoration: none; color: #303030 }
+main:has(.field-bar) .content .steps .step.rejected .step-check { background: #fff4f4; box-shadow: 0 0 0 2px #e0565b inset }
+.reject-tag { display: inline-block; margin-left: 8px; padding: 1px 8px; font-size: 12px; font-weight: 700; color: #fff; background: #c70a24; border-radius: 8px; white-space: nowrap }
+.ss-item-who .reject-tag { margin-left: 0 }
+.job-rejected { font-size: 12px; line-height: 18px; font-weight: 600; color: #c70a24; overflow-wrap: anywhere }
+.fixed-chip { display: inline-block; padding: 1px 8px; font-size: 12px; font-weight: 650; color: #0c5132; background: #cdfee1; border-radius: 8px; white-space: nowrap }
+
+/* Daily summary: tap a line to change status */
+.day-assign-lines li.tappable { cursor: pointer; border-radius: 6px }
+.day-assign-lines li.tappable:hover { background: #f7f7f7 }
+.jobs-sheet { list-style: none; margin: 0; padding: 8px 16px 16px; display: grid; gap: 8px; max-height: 60vh; overflow: auto }
+.jobs-sheet li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 10px; border-radius: 8px; box-shadow: 0 0 0 1px #ebebeb inset }
+.jobs-sheet-main { flex: 1 1 160px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; font-size: 14px; overflow-wrap: anywhere }
+main:has(.field-bar) .content .jobs-sheet .ss-assign, .jobs-sheet .ss-assign { margin: 0; min-height: 32px }
+/* Site overview */
+.overview { display: grid; gap: 12px }
+main:has(.field-bar) .content .overview p { margin: 0 }
+.ov-help, .ov-count { font-size: 13px; color: #616161 }
+.ov-chips { display: flex; flex-wrap: wrap; gap: 8px }
+main:has(.field-bar) .content .ov-chip, .ov-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin: 0; padding: 0 12px; font: inherit; font-size: 13px; font-weight: 600; color: #303030; background: #fff; border: 0; border-radius: 20px; box-shadow: 0 0 0 1px #d4d4d4 inset; cursor: pointer }
+.ov-chip b { font-size: 15px }
+.ov-chip.blocked b, .ov-chip.fix-needed b { color: #c70a24 }
+.ov-chip.completed b, .ov-chip.fixed b { color: #0c7a43 }
+main:has(.field-bar) .content .ov-chip.on, .ov-chip.on { color: #fff; background: #303030; box-shadow: none }
+.ov-chip.on b { color: #fff }
+.ov-table-wrap { overflow-x: auto; background: #fff; border-radius: 12px; box-shadow: 0 0 0 1px #e3e3e3 inset }
+.ov-table { width: 100%; border-collapse: collapse; font-size: 13px }
+.ov-table th, .ov-table td { padding: 10px 8px; text-align: center; border-bottom: 1px solid #f1f1f1; white-space: nowrap }
+.ov-table thead th { font-size: 11px; font-weight: 650; color: #616161; text-transform: uppercase; letter-spacing: .02em; white-space: normal }
+.ov-table tbody th { text-align: left; padding-left: 12px; font-weight: 700 }
+.ov-table tbody tr { cursor: pointer }
+.ov-table tbody tr.on { background: #f1f8ff }
+.ov-table td.warn { color: #c70a24; font-weight: 700 }
+.ov-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.ov-select { display: grid; gap: 4px; font-size: 13px; font-weight: 600; min-width: 0 }
+main:has(.field-bar) .content .ov-select select { width: 100%; margin: 0 }
+.ov-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px }
+.ov-list li { display: grid; gap: 6px; padding: 10px 12px; background: #fff; border-radius: 10px; box-shadow: 0 0 0 1px #e3e3e3 inset }
+.ov-main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px; overflow-wrap: anywhere }
+.ov-side { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 12px; color: #616161 }
+main:has(.field-bar) .content .ov-side .ss-assign { margin: 0 0 0 auto; min-height: 32px }
+main:has(.field-bar) .content .ov-more, .ov-more { justify-self: center; margin: 0 }
+
+/* Can't do (replaces Reject) */
+main:has(.field-bar) .content .cant-btn, .cant-btn { min-height: 44px; margin: 0; padding: 0 18px; font: inherit; font-size: 15px; font-weight: 700; color: #c70a24; background: #fff; border: 2px solid #e0565b; border-radius: 10px; cursor: pointer }
+main:has(.field-bar) .content .cant-clear, .cant-clear { min-height: 44px; margin: 0; padding: 0 18px; font: inherit; font-size: 15px; font-weight: 700; color: #fff; background: #0c7a43; border: 0; border-radius: 10px; cursor: pointer }
+.cant-banner { display: grid; gap: 4px; padding: 8px 12px; font-size: 14px; line-height: 20px; color: #8e1f0b; background: #fee9e8; border: 2px solid #e0565b; border-radius: 10px; overflow-wrap: anywhere }
+.cant-banner b { font-weight: 800 }
+.cant-banner small { font-size: 12px; color: #8e1f0b; opacity: .8 }
+.cant-reasons { display: flex; flex-wrap: wrap; gap: 8px }
+main:has(.field-bar) .content .cant-reason, .cant-reason { min-height: 40px; margin: 0; padding: 0 12px; font: inherit; font-size: 14px; font-weight: 600; color: #303030; background: #fff; border: 0; border-radius: 20px; box-shadow: 0 0 0 1px #d4d4d4 inset; cursor: pointer }
+.cant-reason.on { color: #fff; background: #c70a24; box-shadow: none }
+dialog.assign-modal footer button.danger-solid { color: #fff; background: #c70a24; border: 0; border-radius: 8px; min-height: 40px; padding: 0 16px; font-weight: 650 }
+dialog.assign-modal footer button.danger-solid:disabled { opacity: .5 }
+main:has(.field-bar) .content .steps .step-check { padding-right: 12px }
+.job-facts .cant-clear-sm { margin: 0 }
+.job-blocked { font-weight: 700 }

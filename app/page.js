@@ -38,11 +38,13 @@ import {
   day,
   workOn,
   upkeepOf,
+  siteJobs,
   assignedOn,
 } from "../lib/site.mjs";
-const tabs = ["Today", "Board", "Materials", "Dispatch", "Report", "Supervisor"];
+const tabs = ["Today", "Overview", "Board", "Materials", "Dispatch", "Report", "Supervisor"];
 const menuLabels = {
   Today: "My jobs for today",
+  Overview: "Site overview",
   Board: "Site status",
   Materials: "Materials and room type",
   Dispatch: "Who is doing what today",
@@ -261,13 +263,21 @@ function Job({ t, actor, act }) {
         <span>{taskRef(t)} · {stepCount(t.steps.map((x) => x.done))}</span>
         {t.due && <span className={"due-chip" + (t.due < today && status(t) !== "Completed" ? " late" : "")}>Due {shortDay(t.due)}</span>}
         {t.notes?.length > 0 && <span className="note-chip"><NoteIcon />{t.notes.length}</span>}
+        {t.fixes?.length > 0 && !t.rework && <span className="fixed-chip">Fixed ×{t.fixes.length}</span>}
       </>} />
       {(() => {
         // Shown without tapping: a fix to do, and the supervisor's notes for today.
         const supToday = (t.notes || []).filter((n) => n.sup && n.on === today);
-        if (!t.rework && !supToday.length) return null;
+        if (!t.rework && !supToday.length && !t.block) return null;
         return (
           <div className="job-callouts">
+            {t.block && (
+              <div className="cant-banner">
+                <b>Can't do:</b> <span>{t.block.note}</span>
+                <small>{[t.block.by, t.block.on && shortDay(t.block.on)].filter(Boolean).join(" · ")}</small>
+                {t.block.photo && <NoteFile file={{ path: t.block.photo, name: "Photo" }} small />}
+              </div>
+            )}
             {t.rework && <p className="job-fix">Fix needed: {t.rework.note}</p>}
             {supToday.map((n, i) => (
               <div key={i} className="sup-note"><NoteIcon /> <span><b>{n.by}{n.text ? ":" : ""}</b> <span translate="no">{n.text}</span>{n.file && <NoteFile file={n.file} />}</span></div>
@@ -289,10 +299,8 @@ function Job({ t, actor, act }) {
       <p>
         {status(t)} · {crewToday.join(", ") || "Open to claim"} · {shortDay(crewToday.length ? today : t.when)}
       </p>
-      {status(t) === "Blocked" && (
-        <p role="status">
-          Blocked · {t.statusOverride?.reason || t.block?.note || "No reason recorded"} <FileLink name={t.block?.photo} />
-        </p>
+      {status(t) === "Blocked" && !t.block && (
+        <p role="status">Blocked · {t.statusOverride?.reason || "No reason recorded"}</p>
       )}
       <FileLink name={t.photo} />
       <div className="steps">
@@ -315,7 +323,7 @@ function Job({ t, actor, act }) {
           );
         })()}
         {t.steps.map((x, i) => (
-          <div key={i} className={"step" + ((x.rejectedBy || []).includes(actor) ? " rejected" : "")}>
+          <div key={i} className="step">
             <button
               className="step-check"
               disabled={!mine || (status(t) === "Blocked" && !x.done)}
@@ -327,17 +335,6 @@ function Job({ t, actor, act }) {
               <span className="box" aria-hidden="true">{x.done ? "✓" : ""}</span>
               <span className="step-label">{x.label}</span>
             </button>
-            {mine && (
-              <button
-                type="button"
-                className="step-reject"
-                onClick={() =>
-                  act({ op: "reject", id: t.id, index: i, rejected: !(x.rejectedBy || []).includes(actor) })
-                }
-              >
-                {(x.rejectedBy || []).includes(actor) ? "Undo" : "Reject"}
-              </button>
-            )}
           </div>
         ))}
       </div>
@@ -346,34 +343,78 @@ function Job({ t, actor, act }) {
           {t.crew.length ? "Join as helper" : "Claim job"}
         </button>
       )}
-      {mine &&
-        (t.block ? (
-          <button onClick={() => act({ op: "resolve", id: t.id })}>
-            Resolve blocker
-          </button>
-        ) : (
-          <details>
-            <summary>Report blocker</summary>
-            <Form
-              button="Save blocker"
-              submit={async (v) =>
-                act({
-                  op: "block",
-                  id: t.id,
-                  note: v.note,
-                  photo: await upload(v.photo, "photo"),
-                })
-              }
-            >
-              <Field label="Reason">
-                <input name="note" placeholder="Missing material" />
-              </Field>
-              <Photo />
-            </Form>
-          </details>
-        ))}
+      {mine && (t.block
+        ? <button type="button" className="cant-clear" onClick={() => act({ op: "resolve", id: t.id })}>Can do it now</button>
+        : <CantDo t={t} act={act} />)}
       </div>}
     </article>
+  );
+}
+// "Can't do": the worker says why the job can't go ahead. The job turns Blocked
+// and shows in red for the supervisor until someone taps "Can do it now".
+const CANT_REASONS = ["Waiting for material", "Area not ready", "Other trade not finished", "Damaged or wrong item"];
+function CantDo({ t, act }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="cant-btn" onClick={() => setOpen(true)}>Can't do</button>
+      {open && createPortal(<CantDoModal t={t} act={act} close={() => setOpen(false)} />, document.body)}
+    </>
+  );
+}
+function CantDoModal({ t, act, close }) {
+  const ref = useRef(null);
+  const [reason, setReason] = useState("");
+  const [note, setNote] = useState("");
+  const [file, setFile] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  const text = [reason, note.trim()].filter(Boolean).join(": ");
+  return (
+    <dialog ref={ref} className="assign-modal" onClose={(e) => { e.stopPropagation(); close(); }}
+      onClick={(e) => { e.stopPropagation(); if (e.target === ref.current) ref.current.close(); }}>
+      <form method="dialog" onSubmit={async (e) => {
+        e.preventDefault();
+        if (!text) return;
+        setBusy(true);
+        try {
+          const photo = file ? await upload(await shrink(file), "photo") : "";
+          ref.current.close();
+          act({ op: "block", id: t.id, note: text, photo });
+        } catch (x) {
+          setErr(x.message);
+          setBusy(false);
+        }
+      }}>
+        <header>
+          <div><strong>Can't do · {t.title}</strong><small>{t.unit ? "Unit " + t.unit : t.location || ""} · {taskRef(t)}</small></div>
+          <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
+        </header>
+        <div className="assign-body">
+          <p className="assign-label">Why?</p>
+          <div className="cant-reasons" role="radiogroup" aria-label="Why">
+            {[...CANT_REASONS, "Other"].map((r) => (
+              <button key={r} type="button" role="radio" aria-checked={reason === r} className={"cant-reason" + (reason === r ? " on" : "")}
+                onClick={() => setReason(reason === r ? "" : r)}>{r}</button>
+            ))}
+          </div>
+          <label className="assign-date">
+            Details (optional)
+            <textarea rows={2} maxLength={200} value={note} placeholder="e.g. Drywall not finished in bedroom" onChange={(e) => setNote(e.target.value)} />
+          </label>
+          <FilePick file={file} setFile={setFile} images />
+          {err && <p className="assign-error">{err}</p>}
+          <p className="assign-note">The job stops and shows in red for the supervisor until it can go ahead.</p>
+        </div>
+        <footer>
+          <button type="button" onClick={() => ref.current.close()}>Cancel</button>
+          <button className="danger-solid" disabled={busy || !text}>{busy ? "Uploading…" : "Send"}</button>
+        </footer>
+      </form>
+    </dialog>
   );
 }
 function Photo() {
@@ -398,13 +439,20 @@ function progress(list) {
   return list.filter((t) => status(t) === "Completed").length + " of " + plural(list.length, "job") + " done · " + itemCount(list);
 }
 // Due date, note and blocker reason for a job, shown to the supervisor.
-function JobFacts({ t, today }) {
+function JobFacts({ t, today, act }) {
   if (!t) return null;
   const reason = status(t) === "Blocked" && (t.block?.note || t.statusOverride?.reason);
-  if (!t.due && !t.notes?.length && !reason && !t.rework) return null;
+  const rejected = t.steps.filter((x) => x.rejectedBy?.length);
+  if (!t.due && !t.notes?.length && !reason && !t.rework && !rejected.length && !t.fixes?.length) return null;
   return (
     <div className="job-facts">
-      {reason && <p className="job-blocked">Blocked: {reason}{t.block?.by ? " (" + t.block.by + ")" : ""}</p>}
+      {reason && <p className="job-blocked">{t.block ? "Can't do" : "Blocked"}: {reason}{t.block?.by ? " (" + t.block.by + (t.block.on ? ", " + shortDay(t.block.on) : "") + ")" : ""}</p>}
+      {reason && t.block && act && <button type="button" className="ss-assign cant-clear-sm" onClick={(e) => { e.preventDefault(); e.stopPropagation(); act({ op: "resolve", id: t.id }); }}>Clear</button>}
+      {reason && t.block?.photo && <NoteFile file={{ path: t.block.photo, name: "Blocker photo" }} small />}
+      {rejected.length > 0 && (
+        <p className="job-rejected">Rejected: {rejected.map((x) => x.label + " (" + x.rejectedBy.join(", ") + ")").join("; ")}</p>
+      )}
+      {t.fixes?.length > 0 && !t.rework && <span className="fixed-chip">Fixed ×{t.fixes.length} · {shortDay(t.fixes.at(-1).done)}</span>}
       {t.rework && <p className="job-fix">Fix needed: {t.rework.note}</p>}
       {t.due && <span className={"due-chip" + (t.due < today && status(t) !== "Completed" ? " late" : "")}>Due {shortDay(t.due)}</span>}
       {t.notes?.length > 0 && <p className="task-note"><LatestNote t={t} /></p>}
@@ -596,7 +644,7 @@ function StatusModal({ task, staff, act, close }) {
   }, []);
   const where = task.unit ? "Unit " + task.unit : task.location || "Site";
   return (
-    <dialog ref={ref} className="assign-modal" onClose={close} onClick={(e) => e.target === ref.current && ref.current.close()}>
+    <dialog ref={ref} className="assign-modal" onClose={(e) => { e.stopPropagation(); close(); }} onClick={(e) => e.target === ref.current && ref.current.close()}>
       <form
         method="dialog"
         onSubmit={(e) => {
@@ -782,6 +830,7 @@ function UnitDetail({ s, u, f, c, jobs, onPick, act }) {
             {r.step && (r.step.crew.length ? r.step.crew.map((n) => (
               <span key={n} className="ss-person"><i style={{ background: dot(n) }} />{n}</span>
             )) : <span className="ss-none">—</span>)}
+            {r.step?.rejectedBy?.length > 0 && <span className="reject-tag">Rejected · {r.step.rejectedBy.join(", ")}</span>}
           </span>
         </li>
       ))}
@@ -864,7 +913,7 @@ function DatesModal({ d, act, close }) {
   }, []);
   const n = start && end ? Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1 : 0;
   return (
-    <dialog ref={ref} className="assign-modal" onClose={close} onClick={(e) => e.target === ref.current && ref.current.close()}>
+    <dialog ref={ref} className="assign-modal" onClose={(e) => { e.stopPropagation(); close(); }} onClick={(e) => e.target === ref.current && ref.current.close()}>
       <form
         method="dialog"
         onSubmit={async (e) => {
@@ -965,7 +1014,7 @@ function ScopeStatusModal({ s, scope, act, close }) {
   }, []);
   const counts = taskStatuses.map((x) => [x, tasks.filter((t) => status(t) === x).length]).filter(([, n]) => n);
   return (
-    <dialog ref={ref} className="assign-modal" onClose={close} onClick={(e) => e.target === ref.current && ref.current.close()}>
+    <dialog ref={ref} className="assign-modal" onClose={(e) => { e.stopPropagation(); close(); }} onClick={(e) => e.target === ref.current && ref.current.close()}>
       <form
         method="dialog"
         onSubmit={(e) => {
@@ -1046,7 +1095,7 @@ function CategoryAssignModal({ s, scope, act, close, on }) {
     ref.current?.showModal();
   }, []);
   return (
-    <dialog ref={ref} className="assign-modal" onClose={close} onClick={(e) => e.target === ref.current && ref.current.close()}>
+    <dialog ref={ref} className="assign-modal" onClose={(e) => { e.stopPropagation(); close(); }} onClick={(e) => e.target === ref.current && ref.current.close()}>
       {asking}
       {reworkAsk && <ReworkModal title={scopeLabel(scope)} count={reworkAsk.count} onReopen={reworkAsk.onReopen} onPlain={reworkAsk.onPlain} close={() => setReworkAsk(null)} />}
       <form
@@ -1211,13 +1260,13 @@ const ClipIcon = () => (
   <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M13.6 3.2a3 3 0 0 1 4.2 4.2l-7.5 7.6a5 5 0 0 1-7.1-7.1l6.4-6.4 1.4 1.4-6.4 6.4a3 3 0 1 0 4.3 4.3l7.5-7.6a1 1 0 0 0-1.4-1.4l-6.9 6.9-1.4-1.4 6.9-7Z" /></svg>
 );
 // "Add photo or PDF" button with the chosen file shown next to it.
-function FilePick({ file, setFile }) {
+function FilePick({ file, setFile, images }) {
   const ref = useRef(null);
   return (
     <div className="file-pick">
-      <input ref={ref} className="file-input-hidden" type="file" accept="image/jpeg,image/png,application/pdf" hidden
+      <input ref={ref} className="file-input-hidden" type="file" accept={images ? "image/jpeg,image/png" : "image/jpeg,image/png,application/pdf"} hidden
         onChange={(e) => { setFile(e.target.files?.[0] || null); e.target.value = ""; }} />
-      <button type="button" className="file-btn" onClick={() => ref.current?.click()}><ClipIcon /> <span>{file ? "Change file" : "Add photo or PDF"}</span></button>
+      <button type="button" className="file-btn" onClick={() => ref.current?.click()}><ClipIcon /> <span>{file ? "Change file" : images ? "Add photo" : "Add photo or PDF"}</span></button>
       {file && (
         <span className="file-chosen" translate="no">
           {file.name}
@@ -1311,7 +1360,7 @@ function MetaModal({ d, act, close }) {
     ref.current?.showModal();
   }, []);
   return (
-    <dialog ref={ref} className="assign-modal" onClose={close} onClick={(e) => e.target === ref.current && ref.current.close()}>
+    <dialog ref={ref} className="assign-modal" onClose={(e) => { e.stopPropagation(); close(); }} onClick={(e) => e.target === ref.current && ref.current.close()}>
       <form method="dialog" onSubmit={(e) => {
         e.preventDefault();
         ref.current.close();
@@ -1380,7 +1429,7 @@ function OneDayModal({ s, d, staff, act, close }) {
     else act({ op: "oneDay", floor: d.f, section: d.sec, ...body, copyOf: d.copyOf });
   };
   return (
-    <dialog ref={ref} className="assign-modal" onClose={close} onClick={(e) => e.target === ref.current && ref.current.close()}>
+    <dialog ref={ref} className="assign-modal" onClose={(e) => { e.stopPropagation(); close(); }} onClick={(e) => e.target === ref.current && ref.current.close()}>
       {asking}
       <form
         method="dialog"
@@ -1569,7 +1618,7 @@ function AssignModal({ s, t, staff, act, close, on }) {
     act({ op: "dispatch", id: t.id, when, crew, rework, reworkFile });
   };
   return (
-    <dialog ref={ref} className="assign-modal" onClose={close} onClick={(e) => e.target === ref.current && ref.current.close()}>
+    <dialog ref={ref} className="assign-modal" onClose={(e) => { e.stopPropagation(); close(); }} onClick={(e) => e.target === ref.current && ref.current.close()}>
       {asking}
       {reworkAsk && <ReworkModal title={t.title} count={1} onReopen={(note, f) => save(note, f)} onPlain={() => save()} close={() => setReworkAsk(false)} />}
       <form
@@ -1731,7 +1780,7 @@ const SiteTree = memo(function SiteTree({ s, admin, act, actor, jobs, match, car
                                       {who.length ? who.map((n) => <span key={n} className="ss-person"><i style={{ background: dot(n) }} />{n}</span>)
                                         : <span className="ss-none">Nobody on {on === today ? "today" : shortDay(on)}</span>}
                                     </span>
-                                    <JobFacts t={job} today={today} />
+                                    <JobFacts t={job} today={today} act={assign ? act : undefined} />
                                   </>}>{() => <UnitDetail act={act} s={s} u={u} c={c} jobs={uJobs} onPick={assign ? setPick : undefined} />}
                                 </Fold>
                               </li>
@@ -1766,7 +1815,7 @@ const SiteTree = memo(function SiteTree({ s, admin, act, actor, jobs, match, car
                           {who.length ? who.map((n) => <span key={n} className="ss-person"><i style={{ background: dot(n) }} />{n}</span>)
                             : <span className="ss-none">Nobody on {on === today ? "today" : shortDay(on)}</span>}
                         </span>
-                        <JobFacts t={job} today={today} />
+                        <JobFacts t={job} today={today} act={assign ? act : undefined} />
                         <span className={"ss-state ss-" + state.replace(/\s/g, "-").toLowerCase()}>
                           {state}{progress(cJobs) && " · " + progress(cJobs)}
                         </span>
@@ -1926,7 +1975,39 @@ const unitTag = (t) => {
   const letter = t.unit ? section(t.unit) : t.oneDay ? t.section : "";
   return <span className="tag-unit">{num}{letter && <small>/{letter}</small>}</span>;
 };
-function DaySummary({ s, on, today }) {
+// Jobs in one summary line: tap Status on any to change it right there.
+function JobsSheet({ title, tasks, staff, act, close }) {
+  const ref = useRef(null);
+  const [pick, setPick] = useState(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  return (
+    <dialog ref={ref} className="assign-modal" onClose={(e) => { e.stopPropagation(); close(); }}
+      onClick={(e) => { e.stopPropagation(); if (e.target === ref.current) ref.current.close(); }}>
+      {pick && <StatusModal task={pick} staff={staff} act={act} close={() => setPick(null)} />}
+      <header>
+        <div><strong>{title}</strong><small>{plural(tasks.length, "job")} · tap Status to change one</small></div>
+        <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
+      </header>
+      <ul className="jobs-sheet">
+        {tasks.map((t) => (
+          <li key={t.id}>
+            <span className="jobs-sheet-main">
+              <b>{t.unit ? "Unit " + t.unit : t.oneDay ? "" : "Level " + t.floor}</b>
+              <span translate={t.oneDay ? "no" : undefined}>{t.title}</span>
+              <small className="ref">{taskRef(t)}</small>
+            </span>
+            <span className={"ss-state ss-" + slug(status(t))}>{t.rework ? "Fix needed" : status(t)}</span>
+            <button type="button" className="ss-assign" onClick={() => setPick(t)}>Status</button>
+          </li>
+        ))}
+      </ul>
+    </dialog>
+  );
+}
+function DaySummary({ s, on, today, act }) {
+  const [line, setLine] = useState(null);
   const { people } = assignedOn(s, on, today);
   // Only people with work that day.
   const rows = Object.entries(people).filter(([, xs]) => xs.length);
@@ -1952,6 +2033,9 @@ function DaySummary({ s, on, today }) {
   };
   return (
     <section className="day-assign" aria-label="Daily assign summary">
+      {line && act && (
+        <JobsSheet title={line.title} tasks={line.tasks.map((t) => s.tasks.find((x) => x.id === t.id)).filter(Boolean)} staff={s.staff} act={act} close={() => setLine(null)} />
+      )}
       <div className="day-assign-head">
         <strong>Daily assign summary</strong>
         <small>{plural(jobs, "job")} · {rows.length} {rows.length === 1 ? "person" : "people"} working · {itemCount(rows.flatMap(([, xs]) => xs).map((x) => x.task).filter((t, i, a) => a.indexOf(t) === i)) || "0 items"}</small>
@@ -1967,7 +2051,9 @@ function DaySummary({ s, on, today }) {
                 </summary>
                 <ul className="day-assign-lines">
                   {lines(xs).map((g) => (
-                    <li key={g.key}>
+                    <li key={g.key} className={act ? "tappable" : ""} role={act ? "button" : undefined} tabIndex={act ? 0 : undefined}
+                      onClick={act ? () => setLine({ title: name + " · " + (g.lv ? "Lv " + g.lv : "Site") + (g.sec ? " · " + g.sec : ""), tasks: g.list.map((x) => x.task) }) : undefined}
+                      onKeyDown={act ? (e) => e.key === "Enter" && e.currentTarget.click() : undefined}>
                       <b className="day-assign-where">{g.lv ? "Lv " + g.lv : "Site"}{g.sec ? " · " + g.sec : g.lv ? " · common" : ""}</b>
                       <span className="day-assign-what">
                         {g.oneDay && <small className="ref">one-day</small>}
@@ -1986,6 +2072,99 @@ function DaySummary({ s, on, today }) {
         <p className="ss-note">Nobody is assigned on this day.</p>
       )}
     </section>
+  );
+}
+// Site overview: the whole site in one table, with filter buttons. Supervisors
+// (controls unlocked) can change any job's status straight from the list.
+const OV_STATES = ["Not started", "Unassigned", "Assigned", "In progress", "Blocked", "Fix needed", "Completed"];
+function Overview({ s, act, admin, today }) {
+  const [state, setState] = useState("");
+  const [lv, setLv] = useState("");
+  const [trade, setTrade] = useState("");
+  const [fixed, setFixed] = useState(false);
+  const [limit, setLimit] = useState(60);
+  const [pick, setPick] = useState(null);
+  const all = siteJobs(s, today);
+  const count = (xs, st) => xs.filter((x) => x.state === st).length;
+  const match = (x) => (!state || x.state === state) && (!lv || x.floor === lv) && (!trade || x.category === trade) && (!fixed || x.fixes > 0);
+  const rows = all.filter(match);
+  const trades = [...new Set(all.map((x) => x.category))];
+  const chip = (label, n, on, onClick, tone = "") => (
+    <button key={label} type="button" className={"ov-chip" + (on ? " on" : "") + (tone ? " " + tone : "")} aria-pressed={on} onClick={onClick}>
+      <span>{label}</span><b>{n}</b>
+    </button>
+  );
+  return (
+    <div className="overview">
+      {pick && (pick.t
+        ? <StatusModal task={s.tasks.find((x) => x.id === pick.t.id) || pick.t} staff={s.staff} act={act} close={() => setPick(null)} />
+        : <ScopeStatusModal s={s} scope={{ floor: pick.slot.floor || pick.floor, section: pick.slot.unit ? section(pick.slot.unit) : "", category: pick.slot.category, unit: pick.slot.unit || "" }} act={act} close={() => setPick(null)} />)}
+      <p className="ov-help">Tap a number to show those jobs. Tap again to show all.</p>
+      <div className="ov-chips" role="group" aria-label="Status filter">
+        {chip("All", all.length, !state && !fixed, () => { setState(""); setFixed(false); })}
+        {OV_STATES.map((st) => chip(st, count(all, st), state === st, () => { setState(state === st ? "" : st); setFixed(false); }, slug(st)))}
+        {chip("Fixed", all.filter((x) => x.fixes > 0).length, fixed, () => { setFixed(!fixed); setState(""); }, "fixed")}
+      </div>
+      <div className="ov-table-wrap">
+        <table className="ov-table">
+          <thead>
+            <tr><th>Level</th><th>To do</th><th>In progress</th><th>Blocked</th><th>Fix needed</th><th>Done</th></tr>
+          </thead>
+          <tbody>
+            {floors.map((f) => {
+              const xs = all.filter((x) => x.floor === f);
+              const todo = xs.filter((x) => ["Not started", "Unassigned", "Assigned"].includes(x.state)).length;
+              return (
+                <tr key={f} className={lv === f ? "on" : ""} onClick={() => setLv(lv === f ? "" : f)} role="button" tabIndex={0}
+                  onKeyDown={(e) => e.key === "Enter" && setLv(lv === f ? "" : f)}>
+                  <th>{"Lv " + f}</th><td>{todo}</td><td>{count(xs, "In progress")}</td><td className={count(xs, "Blocked") ? "warn" : ""}>{count(xs, "Blocked")}</td>
+                  <td className={count(xs, "Fix needed") ? "warn" : ""}>{count(xs, "Fix needed")}</td><td>{count(xs, "Completed")}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="ov-filters">
+        <label className="ov-select">
+          Level
+          <select value={lv} onChange={(e) => setLv(e.target.value)}>
+            <option value="">All levels</option>
+            {floors.map((f) => <option key={f} value={f}>{"Level " + f}</option>)}
+          </select>
+        </label>
+        <label className="ov-select">
+          Trade
+          <select value={trade} onChange={(e) => setTrade(e.target.value)}>
+            <option value="">All trades</option>
+            {trades.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </label>
+      </div>
+      <p className="ov-count">{plural(rows.length, "job")}{state || lv || trade || fixed ? " match" : ""}{!admin ? " · unlock Supervisor controls to change status" : ""}</p>
+      <ul className="ov-list">
+        {rows.slice(0, limit).map((x, i) => {
+          const who = x.t ? crewOn(x.t, today) : [];
+          return (
+            <li key={(x.t?.id || "") + (x.slot?.unit || x.floor) + x.category + i}>
+              <div className="ov-main">
+                <b>{x.slot?.unit ? "Unit " + x.slot.unit : x.t?.oneDay ? "Lv " + x.floor + " · " + x.section : "Lv " + x.floor}</b>
+                <span translate={x.t?.oneDay ? "no" : undefined}>{x.t?.oneDay ? x.t.title : x.category}</span>
+                {x.t && <small className="ref">{taskRef(x.t)}</small>}
+              </div>
+              <div className="ov-side">
+                <span className={"ss-state ss-" + slug(x.state === "Fix needed" ? "Blocked" : x.state)}>{x.state}</span>
+                {x.fixes > 0 && <span className="fixed-chip">Fixed ×{x.fixes}</span>}
+                {x.t && <span className="ov-items">{itemCount([x.t])}</span>}
+                {who.length > 0 && <span className="ov-who">{who.join(", ")}</span>}
+                {admin && <button type="button" className="ss-assign" onClick={() => setPick(x)}>Status</button>}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {rows.length > limit && <button type="button" className="ov-more" onClick={() => setLimit(limit + 60)}>Show more ({rows.length - limit})</button>}
+    </div>
   );
 }
 // Supervisor: the cleaning & maintenance items printed on every day's log.
@@ -2090,7 +2269,7 @@ function Admin({ s, act, today, actor, card }) {
         </summary>
         <div className="admin-assign">
           <DayNav on={tableDay} today={today} set={setTableDay} label="Day shown for one-day tasks" />
-          <DaySummary s={s} on={tableDay} today={today} />
+          <DaySummary s={s} on={tableDay} today={today} act={act} />
           <div className="table-tools">
             <input aria-label="Find in the table" placeholder="Find a unit, level, trade, person or ID" value={q} onChange={(e) => setQ(e.target.value)} />
             <div className="table-tools-buttons">
@@ -2539,6 +2718,7 @@ export default function Page() {
                 )}
               </>
             )}
+            {tab === "Overview" && <Overview s={s} act={act} admin={data.admin} today={today} />}
             {tab === "Materials" && (
               <div className="site-status materials">
                 <Takeoff s={s} admin={data.admin} act={act} open />

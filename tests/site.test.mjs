@@ -543,3 +543,25 @@ test("photos and PDFs can be attached to notes and to a fix", () => {
   assert.equal(t.rework.note, "Items 3-5 on the list");
   assert.deepEqual(t.notes.at(-1), { text: "Fix: Items 3-5 on the list", by: "Alex", on: "2026-12-06", sup: true, file: pdf });
 });
+
+test("fixes are counted, and the overview lists every job on the site", async () => {
+  const { siteJobs, scopeSlots, floors } = await import("../lib/site.mjs");
+  const s = seed(true, "UTC", false);
+  const sup = (a, on) => apply(s, a, "Alex", true, new Date(on + "T18:00Z"));
+  sup({ op: "assignScope", floor: "6", section: "D", category: "Window sill", unit: "606", add: ["Sam"], when: "2026-12-05" }, "2026-12-05");
+  const t = s.tasks.at(-1);
+  apply(s, { op: "allSteps", id: t.id, done: true }, "Sam", false, new Date("2026-12-05T18:00Z"));
+  for (const [i, on] of ["2026-12-06", "2026-12-07"].entries()) {
+    sup({ op: "rework", id: t.id, note: "Fix " + (i + 1) }, on);
+    apply(s, { op: "fixDone", id: t.id }, "Sam", false, new Date(on + "T18:00Z"));
+  }
+  assert.equal(t.fixes.length, 2);
+  const all = siteJobs(s, "2026-12-07");
+  const slots = floors.reduce((n, f) => n + scopeSlots(s, { floor: f }).length, 0);
+  assert.equal(all.filter((x) => x.slot).length, slots);
+  const row = all.find((x) => x.t === t);
+  assert.equal(row.state, "Completed");
+  assert.equal(row.fixes, 2);
+  sup({ op: "rework", id: t.id, note: "Fix 3" }, "2026-12-08");
+  assert.equal(siteJobs(s, "2026-12-08").find((x) => x.t === t).state, "Fix needed");
+});
