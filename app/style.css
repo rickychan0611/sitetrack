@@ -1009,3 +1009,10 @@ main:has(.field-bar) .content .quick-done:hover { background: #0a6638 }
 main:has(.field-bar) .content .job-quick .link-btn { margin: 0 }
 
 main:has(.field-bar) .content .job-card .quick-done:hover, main:has(.field-bar) .content .job-card .quick-done:focus, main:has(.field-bar) .content .job-card .quick-done:active { color: #fff; background: #0a6638; box-shadow: none }
+/* My jobs: my progress today */
+.my-progress { display: grid; gap: 8px; margin: 0 0 12px; padding: 12px 16px; background: #fff; border: 1px solid #e3e3e3; border-radius: 12px }
+.my-progress-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px }
+.my-progress-top strong { font-size: 16px; font-weight: 750 }
+.my-progress-top span { font-size: 13px; color: #616161 }
+.my-progress-bar { height: 10px; background: #f1f1f1; border-radius: 5px; overflow: hidden }
+.my-progress-bar i { display: block; height: 100%; background: #0c7a43; border-radius: 5px; transition: width .3s }

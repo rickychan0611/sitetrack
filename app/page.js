@@ -2746,9 +2746,22 @@ export default function Page() {
                   set={(d) => setWorkDay(d === today ? "" : d)} />
                 {viewDay === today ? (
                   <>
-                    <p className="day-summary">
-                      {plural(daily.filter((t) => crewOn(t, today).includes(who)).length, "job")} for {who} today
-                    </p>
+                    {(() => {
+                      // My progress today: see the results, nothing to fill in.
+                      const mine = daily.filter((t) => crewOn(t, today).includes(who));
+                      const done = mine.filter((t) => status(t) === "Completed").length;
+                      const steps = mine.flatMap((t) => t.steps), ticked = steps.filter((x) => x.done).length;
+                      const pct = steps.length ? Math.round((ticked / steps.length) * 100) : 0;
+                      return mine.length ? (
+                        <div className="my-progress" aria-label="My progress today">
+                          <div className="my-progress-top">
+                            <strong>{done} of {plural(mine.length, "job")} done</strong>
+                            <span>{ticked} of {plural(steps.length, "item")}</span>
+                          </div>
+                          <div className="my-progress-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><i style={{ width: pct + "%" }} /></div>
+                        </div>
+                      ) : null;
+                    })()}
                     {daily.filter((t) => crewOn(t, today).includes(who)).length
                       ? daily.filter((t) => crewOn(t, today).includes(who)).map(card)
                       : <p className="empty">Nothing assigned to you yet for today.</p>}
