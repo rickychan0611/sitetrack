@@ -427,3 +427,67 @@ test("existing jobs convert to per-day records, keeping past days from history",
   upgrade(s);
   assert.deepEqual(t.days, again); // safe to run on every read
 });
+
+test("a completed job can be reopened for a fix and finished again", async () => {
+  const { crewOn } = await import("../lib/site.mjs");
+  const s = seed(true, "UTC", false);
+  const sup = (a, on = "2026-12-05") => apply(s, a, "Alex", true, new Date(on + "T18:00Z"));
+  sup({ op: "assignScope", floor: "6", section: "D", category: "Window sill", unit: "606", add: ["Sam"], when: "2026-12-05" });
+  const t = s.tasks.find((x) => x.unit === "606" && x.category === "Window sill");
+  apply(s, { op: "allSteps", id: t.id, done: true }, "Sam", false, new Date("2026-12-05T18:00Z"));
+  assert.equal(status(t), "Completed");
+  // Assigning a completed job again without reopening leaves it Completed.
+  sup({ op: "assignScope", floor: "6", section: "D", category: "Window sill", unit: "606", add: ["Jo"], when: "2026-12-06" }, "2026-12-06");
+  assert.equal(status(t), "Completed");
+  // Reopen while assigning: becomes In progress with the fix note, ticks kept.
+  sup({ op: "assignScope", floor: "6", section: "D", category: "Window sill", unit: "606", add: ["Jo"], when: "2026-12-07", rework: "Re-caulk sill 2" }, "2026-12-07");
+  assert.equal(status(t), "In progress");
+  assert.equal(t.rework.note, "Re-caulk sill 2");
+  assert.ok(t.steps.every((x) => x.done));
+  assert.deepEqual(crewOn(t, "2026-12-07"), ["Jo"]);
+  // Saturday's report still shows it completed that day.
+  assert.match(report(s, "2026-12-05"), /1\. Window sill/);
+  // Jo finishes the fix; it is Completed again and reported on that day.
+  apply(s, { op: "fixDone", id: t.id }, "Jo", false, new Date("2026-12-07T18:00Z"));
+  assert.equal(status(t), "Completed");
+  assert.equal(t.fixed.doneBy, "Jo");
+  assert.match(report(s, "2026-12-07"), /1\. Window sill/);
+  // Reopen from the menu (no assigning); a note is required.
+  assert.throws(() => sup({ op: "rework", id: t.id, note: " " }, "2026-12-08"), /needs fixing/);
+  sup({ op: "rework", id: t.id, note: "Touch up paint" }, "2026-12-08");
+  assert.equal(status(t), "In progress");
+  const outsider = s.staff.find((n) => !["Sam", "Jo", "Alex"].includes(n));
+  if (outsider) assert.throws(() => apply(s, { op: "fixDone", id: t.id }, outsider, false, new Date("2026-12-08T18:00Z")), /Join this job/);
+  // A note can be saved on its own without losing the due date.
+  sup({ op: "taskMeta", id: t.id, due: "2026-12-10" }, "2026-12-08");
+  sup({ op: "taskMeta", id: t.id, note: "Use white caulk" }, "2026-12-08");
+  assert.equal(t.due, "2026-12-10");
+  assert.equal(t.note, "Use white caulk");
+  // Notes from the supervisor and from people on the job.
+  sup({ op: "addNote", id: t.id, text: "Bring the white caulk" }, "2026-12-08");
+  apply(s, { op: "addNote", id: t.id, text: "Sill 2 cracked, needs new piece" }, "Jo", false, new Date("2026-12-08T18:00Z"));
+  assert.deepEqual(t.notes.map((n) => n.by), ["Alex", "Jo"]);
+  assert.throws(() => apply(s, { op: "noteRemove", id: t.id, index: 0 }, "Jo", false, new Date("2026-12-08T18:00Z")), /Only the person/);
+  apply(s, { op: "noteRemove", id: t.id, index: 1 }, "Jo", false, new Date("2026-12-08T18:00Z"));
+  assert.equal(t.notes.length, 1);
+  if (outsider) assert.throws(() => apply(s, { op: "addNote", id: t.id, text: "x" }, outsider, false, new Date("2026-12-08T18:00Z")), /Join this job/);
+  // A supervisor can note a unit that has no job record yet.
+  sup({ op: "addNote", floor: "6", section: "D", category: "Baseboard", unit: "605", text: "Not ready: drywall repair" }, "2026-12-08");
+  assert.equal(s.tasks.find((x) => x.unit === "605" && x.category === "Baseboard").notes[0].text, "Not ready: drywall repair");
+});
+
+test("notes stay with the job across days, and a copied one-day task keeps them", () => {
+  const s = seed(true, "UTC", false);
+  const sup = (a, on) => apply(s, a, "Alex", true, new Date(on + "T18:00Z"));
+  sup({ op: "assignScope", floor: "6", section: "D", category: "Baseboard", unit: "606", add: ["Sam"], when: "2026-12-05" }, "2026-12-05");
+  const t = s.tasks.at(-1);
+  apply(s, { op: "addNote", id: t.id, text: "Living room wall not straight" }, "Sam", false, new Date("2026-12-05T18:00Z"));
+  // Next day someone else is put on the same job: the note is still there for them.
+  sup({ op: "assignScope", floor: "6", section: "D", category: "Baseboard", unit: "606", add: ["Jo"], when: "2026-12-06" }, "2026-12-06");
+  assert.equal(s.tasks.at(-1), t);
+  assert.equal(t.notes[0].text, "Living room wall not straight");
+  sup({ op: "oneDay", title: "Clean saw room", floor: "6", section: "A", when: "2026-12-06", crew: ["Jo"], note: "Dust bags in the van" }, "2026-12-06");
+  const od = s.tasks.at(-1);
+  sup({ op: "oneDay", title: "Clean saw room", floor: "6", section: "A", when: "2026-12-07", crew: ["Sam"], copyOf: od.id }, "2026-12-06");
+  assert.deepEqual(s.tasks.at(-1).notes.map((n) => n.text), ["Dust bags in the van"]);
+});

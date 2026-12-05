@@ -872,3 +872,29 @@ main:has(.field-bar) .content > p.sched-head { margin: 0 0 4px; font-weight: 650
 main:has(.field-bar) .content > p.sched-line { margin: 0 0 4px }
 .sub-head { margin: 12px 0 4px; font-size: 12px; font-weight: 600; color: #616161; text-transform: uppercase; letter-spacing: .03em }
 .ss-oneday-row .menu-btn { margin-left: 4px }
+
+/* Notes icon + pop-up, fix-up callouts */
+main:has(.field-bar) .content .note-btn, .note-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 32px; height: 32px; min-height: 32px; margin: 0 0 0 auto; padding: 0 6px; font: inherit; font-size: 12px; font-weight: 650; color: #616161; background: #fff; border: 0; border-radius: 8px; box-shadow: 0 0 0 1px #e3e3e3 inset; cursor: pointer; flex: none }
+.note-btn.has { color: #005bd3; box-shadow: 0 0 0 1px #c6e2ff inset; background: #f1f8ff }
+main:has(.field-bar) .content .note-btn.wide { margin: 0; min-height: 40px; padding: 0 12px; font-size: 14px }
+.note-btn + .menu-btn { margin-left: 6px }
+.note-count { font-size: 12px }
+.notes-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px }
+.notes-list li { padding: 8px 12px; background: #f7f7f7; border-radius: 8px }
+.notes-list p { margin: 0 0 4px; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; white-space: pre-line }
+.notes-list small { font-size: 12px; color: #616161 }
+.notes-list .danger-link { margin: 0 0 0 8px; font-size: 12px; color: #c70a24 }
+.latest-note { display: inline; overflow-wrap: anywhere }
+.latest-note svg { width: 13px; height: 13px; vertical-align: -2px; color: #005bd3 }
+.latest-note b { font-weight: 650 }
+.job-fix { margin: 4px 0 0; padding: 4px 8px; font-size: 12px; line-height: 18px; font-weight: 600; color: #8a6100; background: #fff1d6; border-radius: 6px; overflow-wrap: anywhere }
+.job-callouts { display: grid; gap: 4px; padding: 0 16px 12px 44px }
+.job-callouts p { margin: 0 }
+.job-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px }
+main:has(.field-bar) .content .job-tools .fix-done { margin: 0; min-height: 40px }
+/* Supervisor's notes for today, shown straight on the worker's card */
+.sup-note { display: flex; gap: 6px; align-items: flex-start; margin: 0; padding: 6px 10px; font-size: 13px; line-height: 18px; color: #303030; background: #f1f8ff; border-radius: 8px; overflow-wrap: anywhere }
+.sup-note svg { flex: none; width: 14px; height: 14px; margin-top: 2px; color: #005bd3 }
+.sup-note b { font-weight: 650 }
+.note-chip { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; color: #005bd3 }
+.note-chip svg { width: 13px; height: 13px }
