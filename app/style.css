@@ -831,3 +831,44 @@ main:has(.field-bar) .content .agent-note { margin: 0 0 12px; padding: 12px 16px
 .confirm-modal footer .danger-solid { color: #fff; background: #c70a24; box-shadow: none }
 dialog.assign-modal.confirm-modal footer button.danger-solid { color: #fff; background: #c70a24; box-shadow: none }
 dialog.assign-modal.confirm-modal footer button.danger-solid:hover { background: #a3071c }
+
+/* ===== Dev plan Dec 5: menus, notes, due dates, labels ===== */
+/* ⋮ menu button and action sheet */
+main:has(.field-bar) .content .menu-btn, .menu-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; min-height: 32px; margin: 0 0 0 auto; padding: 0; font-size: 20px; font-weight: 700; line-height: 1; color: #303030; background: #fff; border: 0; border-radius: 8px; box-shadow: 0 0 0 1px #e3e3e3 inset; cursor: pointer; flex: none }
+.menu-btn:hover { background: #f1f1f1 }
+.menu-sheet { width: min(360px, calc(100vw - 32px)) }
+.menu-sheet .menu-items { display: grid; gap: 8px; padding: 12px 16px 16px }
+.menu-sheet .menu-items button { min-height: 44px; margin: 0; padding: 0 16px; text-align: left; font: inherit; font-size: 15px; font-weight: 550; color: #303030; background: #fff; border: 0; border-radius: 10px; box-shadow: 0 0 0 1px #e3e3e3 inset; cursor: pointer }
+.menu-sheet .menu-items button:hover { background: #f7f7f7 }
+.menu-sheet .menu-items button.danger { color: #c70a24; box-shadow: 0 0 0 1px #f1c6c2 inset }
+.confirm-modal .confirm-body p { white-space: pre-line }
+dialog.assign-modal.confirm-modal footer button.solid { color: #fff; background: #303030; box-shadow: none }
+/* IDs, due dates, notes, blocker reasons */
+.ref { margin-left: 6px; padding: 1px 6px; font-size: 11px; font-weight: 600; color: #616161; background: #f1f1f1; border-radius: 6px; letter-spacing: 0; white-space: nowrap }
+.due-chip { display: inline-block; padding: 1px 8px; font-size: 12px; font-weight: 600; color: #8a6100; background: #fff1d6; border-radius: 8px; white-space: nowrap }
+.due-chip.late { color: #8e1f0b; background: #fee9e8 }
+.task-note { margin: 4px 0 0; font-size: 12px; line-height: 18px; color: #616161; overflow-wrap: anywhere }
+.job-facts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px }
+.job-facts p { flex-basis: 100%; margin: 0 }
+.job-blocked { font-size: 12px; line-height: 18px; color: #8e1f0b; font-weight: 600; overflow-wrap: anywhere }
+.ss-unit-who { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; margin-top: 2px }
+.ss-unit-who .ss-none { color: #8a8a8a }
+/* My jobs: item types under the title */
+.job-items { font-size: 12px; line-height: 16px; color: #616161; overflow-wrap: anywhere }
+/* Form helpers */
+.field-count { display: block; margin-top: 4px; text-align: right; font-size: 12px; color: #8a8a8a }
+.field-count.over { color: #c70a24; font-weight: 600 }
+.assign-error { margin: 4px 0 0; font-size: 13px; line-height: 18px; color: #c70a24; font-weight: 550 }
+.assign-needs { margin: 12px 0 0; padding: 8px 12px; font-size: 13px; color: #8a6100; background: #fff8e6; border-radius: 8px }
+main:has(.field-bar) .content .link-btn, .link-btn { min-height: 0; margin: 4px 0 0; padding: 0; font: inherit; font-size: 13px; color: #005bd3; background: none; border: 0; box-shadow: none; cursor: pointer }
+.assign-modal textarea { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 12px; font: inherit; font-size: 16px; border: 1px solid #8a8a8a; border-radius: 8px; resize: vertical }
+/* Supervisor: find + expand/collapse */
+.table-tools { display: grid; gap: 8px; margin: 0 0 12px }
+main:has(.field-bar) .content .table-tools input { width: 100%; margin: 0; font-size: 16px }
+.table-tools-buttons { display: flex; flex-wrap: wrap; gap: 8px }
+main:has(.field-bar) .content .table-tools-buttons button { margin: 0; min-height: 36px; padding: 0 12px; font-size: 13px }
+/* Labels */
+main:has(.field-bar) .content > p.sched-head { margin: 0 0 4px; font-weight: 650; color: #303030 }
+main:has(.field-bar) .content > p.sched-line { margin: 0 0 4px }
+.sub-head { margin: 12px 0 4px; font-size: 12px; font-weight: 600; color: #616161; text-transform: uppercase; letter-spacing: .03em }
+.ss-oneday-row .menu-btn { margin-left: 4px }

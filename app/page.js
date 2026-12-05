@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useRef, useCallback, memo } from "react";
+import { createPortal } from "react-dom";
 import {
   apply,
   categories,
@@ -10,6 +11,11 @@ import {
   swingDoorKeys,
   scopeSlots,
   slotFind,
+  crewOn,
+  everyone,
+  taskRef,
+  duplicateWarnings,
+  fixedName,
   sections,
   status,
   carried,
@@ -130,6 +136,11 @@ function JobHead({ t, open, toggle, meta }) {
       <span className="job-chevron" aria-hidden="true">▸</span>
       <span className="job-main">
         <span className="job-name">{t.title}</span>
+        {t.steps.length > 0 && !(t.steps.length === 1 && t.steps[0].label === "Complete") && (
+          <span className="job-items">
+            {t.steps.slice(0, 3).map((x) => x.label).join(" · ")}{t.steps.length > 3 ? " · +" + (t.steps.length - 3) + " more" : ""}
+          </span>
+        )}
         <span className="job-meta">{meta}</span>
       </span>
       <span className="job-unit" aria-label={letter ? "Unit " + num + ", section " + letter : num}>
@@ -138,23 +149,23 @@ function JobHead({ t, open, toggle, meta }) {
     </button>
   );
 }
-const stepCount = (checked) => checked.filter(Boolean).length + "/" + checked.length;
+const stepCount = (checked) => checked.filter(Boolean).length + " of " + checked.length + " item" + (checked.length === 1 ? "" : "s");
 // Read-only card for a past day: status at the end of that day.
-function PastJob({ item }) {
+function PastJob({ item, planned }) {
   const { task: t, facts } = item;
   const [open, toggle] = useOpenJob(t.id);
   return (
     <article className={"job-card past-job" + (open ? " open" : "")}>
       <JobHead t={t} open={open} toggle={toggle} meta={<>
-        <span className={"ss-state ss-" + slug(facts.state)}>{facts.state}</span>
-        <span>{t.kind} · {stepCount(facts.checked)}</span>
-        {item.carried && <i className="ss-late" title="Carried over" />}
+        <span className={"ss-state ss-" + slug(planned ? "Assigned" : facts.state)}>{planned ? "Planned" : facts.state}</span>
+        <span>{taskRef(t)} · {stepCount(facts.checked)}</span>
+        {t.due && <span className="due-chip">Due {shortDay(t.due)}</span>}
       </>} />
       {open && <div className="job-body">
       {t.location && <p>{t.location}</p>}
-      {item.carried && <p className="carried"><i /> Carried over · from {shortDay(facts.when)}</p>}
+      {t.note && <p className="task-note">{t.note}</p>}
       {!item.assigned && <p>Not assigned to you · you ticked items off</p>}
-      <p>Crew · {facts.crew.join(", ") || "Nobody"}</p>
+      <p>On this job that day · {(item.crew || facts.crew).join(", ") || "Nobody"}</p>
       <ul className="past-steps">
         {t.steps.map((x, i) => (
           <li key={i} className={facts.checked[i] ? "done" : ""}>
@@ -214,15 +225,17 @@ async function upload(file, kind) {
   return (await r.json()).path;
 }
 function Job({ t, actor, act }) {
-  const mine = t.crew.includes(actor);
+  const mine = everyone(t).includes(actor);
   const [open, toggle] = useOpenJob(t.id);
-  const late = carried(t, day(new Date()));
+  const today = day(new Date());
+  const late = false;
+  const crewToday = t.oneDay ? t.crew : crewOn(t, today);
   return (
     <article className={"job-card" + (open ? " open" : "")}>
       <JobHead t={t} open={open} toggle={toggle} meta={<>
         <span className={"ss-state ss-" + slug(status(t))}>{status(t)}</span>
-        <span>{t.kind} · {stepCount(t.steps.map((x) => x.done))}</span>
-        {late && <i className="ss-late" title="Not done from an earlier day" />}
+        <span>{taskRef(t)} · {stepCount(t.steps.map((x) => x.done))}</span>
+        {t.due && <span className={"due-chip" + (t.due < today && status(t) !== "Completed" ? " late" : "")}>Due {shortDay(t.due)}</span>}
       </>} />
       {open && <div className="job-body">
       {(t.location || t.note) && (
@@ -236,7 +249,7 @@ function Job({ t, actor, act }) {
         </p>
       )}
       <p>
-        {status(t)} · {t.crew.join(", ") || "Open to claim"} · {shortDay(t.when)}
+        {status(t)} · {crewToday.join(", ") || "Open to claim"} · {shortDay(crewToday.length ? today : t.when)}
       </p>
       {status(t) === "Blocked" && (
         <p role="status">
@@ -335,10 +348,29 @@ function Photo() {
 function FileLink({ name }) {
   return name ? <a href={path(name)}>Download attachment</a> : null;
 }
-function progress(list) {
-  if (list.some((t) => t.statusOverride)) return list.filter((t) => status(t) === "Completed").length + "/" + list.length + " jobs complete";
+// Counts always carry their unit: "3 of 4 jobs done", "9 of 42 items".
+const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+function itemCount(list) {
   const steps = list.flatMap((t) => t.steps);
-  return steps.length ? steps.filter((x) => x.done).length + "/" + steps.length : "";
+  return steps.length ? steps.filter((x) => x.done).length + " of " + plural(steps.length, "item") : "";
+}
+function progress(list) {
+  if (!list.length) return "";
+  if (list.length === 1) return itemCount(list);
+  return list.filter((t) => status(t) === "Completed").length + " of " + plural(list.length, "job") + " done · " + itemCount(list);
+}
+// Due date, note and blocker reason for a job, shown to the supervisor.
+function JobFacts({ t, today }) {
+  if (!t) return null;
+  const reason = status(t) === "Blocked" && (t.block?.note || t.statusOverride?.reason);
+  if (!t.due && !t.note && !reason) return null;
+  return (
+    <div className="job-facts">
+      {reason && <p className="job-blocked">Blocked: {reason}{t.block?.by ? " (" + t.block.by + ")" : ""}</p>}
+      {t.due && <span className={"due-chip" + (t.due < today && status(t) !== "Completed" ? " late" : "")}>Due {shortDay(t.due)}</span>}
+      {t.note && <p className="task-note">{t.note}</p>}
+    </div>
+  );
 }
 function unitState(list) {
   if (!list.length) return "Not started";
@@ -480,6 +512,7 @@ function Takeoff({ s, admin, act, open }) {
       <div className="ss-body">
         <h4>Unit doors · whole building</h4>
         <Counts rows={Object.fromEntries(doorTypes.map((d) => [d.label, t.byType[d.label] || 0]))} />
+        <p className="sub-head">Subtotal, already counted above</p>
         <Counts rows={{ "Interior swing doors (Door installation)": doorTypes.filter((d) => swingDoorKeys.includes(d.key)).reduce((n, d) => n + (t.byType[d.label] || 0), 0) }} />
         <h4>Door hardware</h4>
         <Counts rows={{ ...t.hw, "Entry door closer": t.byType["Entry door"] || 0 }} />
@@ -722,8 +755,8 @@ function Dates({ sc, onEdit }) {
   if (!sc) {
     const today = day(new Date());
     return (
-      <span className="ss-dates ss-nodates">
-        No dates set
+      <span className="ss-dates ss-nodates" title="Planning dates for this trade. They don't put anyone on a day's plan; Assign does.">
+        Schedule: not set
         {onEdit && (
           <button type="button" className="ss-edit" aria-label="Set dates" title="Set dates"
             onClick={(e) => { e.preventDefault(); e.stopPropagation(); onEdit({ start: today, end: today }); }}>
@@ -738,8 +771,8 @@ function Dates({ sc, onEdit }) {
   const n = Math.round((Date.parse(sc.end) - Date.parse(sc.start)) / 86400000) + 1;
   const fmt = shortDay;
   return (
-    <span className="ss-dates">
-      {fmt(sc.start)} → {fmt(sc.end)} · {n} day{n === 1 ? "" : "s"}
+    <span className="ss-dates" title="Planning dates for this trade. They don't put anyone on a day's plan; Assign does.">
+      Schedule: {fmt(sc.start)} → {fmt(sc.end)} · {n} day{n === 1 ? "" : "s"}
       {onEdit && (
         <button
           type="button"
@@ -820,6 +853,7 @@ function DatesModal({ d, act, close }) {
             </label>
           </div>
           <p className="assign-note">{n > 0 ? n + " day" + (n === 1 ? "" : "s") : "End date must be on or after the start date"}</p>
+          <p className="assign-note">Planning dates only. They don't put anyone on a day's plan: use Assign for that.</p>
         </div>
         <footer>
           <button type="button" onClick={() => ref.current.close()}>Cancel</button>
@@ -831,7 +865,7 @@ function DatesModal({ d, act, close }) {
 }
 // In-app "Are you sure?" pop-up. Used for every delete instead of the browser's
 // confirm(), which some phones and in-app browsers block without showing anything.
-function ConfirmModal({ title, message, yes = "Remove", onYes, close }) {
+function ConfirmModal({ title, message, yes = "Remove", onYes, close, tone = "danger" }) {
   const ref = useRef(null);
   useEffect(() => {
     ref.current?.showModal();
@@ -847,7 +881,7 @@ function ConfirmModal({ title, message, yes = "Remove", onYes, close }) {
       </div>
       <footer>
         <button type="button" onClick={() => ref.current.close()}>Cancel</button>
-        <button type="button" className="danger-solid" autoFocus onClick={() => { ref.current.close(); onYes(); }}>{yes}</button>
+        <button type="button" className={tone === "danger" ? "danger-solid" : "solid"} autoFocus onClick={() => { ref.current.close(); onYes(); }}>{yes}</button>
       </footer>
     </dialog>
   );
@@ -940,36 +974,56 @@ function ScopeStatusModal({ s, scope, act, close }) {
   );
 }
 // Assign people to every task under a row at once, for one work day.
-function CategoryAssignModal({ s, scope, act, close }) {
+function CategoryAssignModal({ s, scope, act, close, on }) {
   const staff = s.staff;
+  const today = day(new Date());
   const slots = scopeSlots(s, scope);
   const d = { tasks: slots.map((x) => slotFind(s, x)) };
   const ref = useRef(null);
-  // Per person: "all" (on every task here), "none", or "some" (left as is).
-  const init = Object.fromEntries(
+  // Per person, for the chosen work day: "all" (on every task here that day),
+  // "none", or "some" (left as is). A tick means "assigned on this day".
+  const ticksFor = (w) => Object.fromEntries(
     staff.map((n) => {
-      const k = d.tasks.filter((t) => t?.crew.includes(n)).length;
+      const k = d.tasks.filter((t) => t && crewOn(t, w).includes(n)).length;
       return [n, k && k === slots.length ? "all" : k ? "some" : "none"];
     }),
   );
+  const start = on && on >= today ? on : today;
+  const [when, setWhen] = useState(start);
+  const [init, setInit] = useState(() => ticksFor(start));
   const [st, S] = useState(init);
-  const [when, W] = useState(day(new Date()));
+  const [err, setErr] = useState("");
+  const [asking, ask] = useAskFirst();
+  const W = (v) => {
+    if (v < today) return setErr("Past dates are not allowed. Pick today or a later day.");
+    setErr("");
+    setWhen(v);
+    const t = ticksFor(v);
+    setInit(t);
+    S(t);
+  };
   useEffect(() => {
     ref.current?.showModal();
   }, []);
   return (
     <dialog ref={ref} className="assign-modal" onClose={close} onClick={(e) => e.target === ref.current && ref.current.close()}>
+      {asking}
       <form
         method="dialog"
         onSubmit={(e) => {
           e.preventDefault();
-          // Picking a new start date re-applies everyone ticked, so their work moves to that date.
-          const moved = when !== day(new Date());
-          const add = staff.filter((n) => st[n] === "all" && (init[n] !== "all" || moved));
+          // Always send everyone ticked, so the day's record is written even with no change.
+          const add = staff.filter((n) => st[n] === "all");
           const remove = staff.filter((n) => st[n] === "none" && init[n] !== "none");
-          ref.current.close();
-          if (add.length || remove.length)
-            act({ op: "assignScope", floor: scope.floor, section: scope.section, category: scope.category, unit: scope.unit, add, remove, when });
+          const save = () => {
+            ref.current.close();
+            if (add.length || remove.length)
+              act({ op: "assignScope", floor: scope.floor, section: scope.section, category: scope.category, unit: scope.unit, add, remove, when });
+          };
+          const fresh = add.filter((n) => init[n] !== "all");
+          const warn = duplicateWarnings(s, { when, people: fresh, slots });
+          if (warn.length) ask({ title: "Already assigned", message: warn.join("\n") + "\n\nAssign anyway?", yes: "Assign anyway", tone: "neutral", onYes: save });
+          else save();
         }}
       >
         <header>
@@ -980,6 +1034,14 @@ function CategoryAssignModal({ s, scope, act, close }) {
           <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
         </header>
         <div className="assign-body">
+          <p className="assign-label">Work day · {shortDay(when)}</p>
+          <QuickDates value={when} set={W} from={today} />
+          <label className="assign-date">
+            Or pick any date (today or later)
+            <DateInput required value={when} min={today} onChange={(e) => W(e.target.value)} />
+          </label>
+          {err && <p className="assign-error">{err}</p>}
+          <p className="assign-label">On these tasks on {shortDay(when)}</p>
           {staff.map((n) => (
             <label key={n} className="assign-person">
               <input
@@ -993,12 +1055,6 @@ function CategoryAssignModal({ s, scope, act, close }) {
               {st[n] === "some" && <small className="assign-some">some tasks</small>}
             </label>
           ))}
-          <p className="assign-label">Work day · {shortDay(when)}</p>
-          <QuickDates value={when} set={W} from={day(new Date())} />
-          <label className="assign-date">
-            Or pick any date
-            <DateInput required value={when} onChange={(e) => W(e.target.value)} />
-          </label>
           <p className="assign-note">Ticked people are put on all {slots.length} task{slots.length === 1 ? "" : "s"} under {scopeLabel(scope)} for this day only. Unticked people are taken off. Nothing carries over: assign again for another day.</p>
         </div>
         <footer>
@@ -1009,52 +1065,131 @@ function CategoryAssignModal({ s, scope, act, close }) {
     </dialog>
   );
 }
-function OneDayModal({ d, staff, act, close }) {
+// Due date and note for one job.
+function MetaModal({ d, act, close }) {
   const ref = useRef(null);
-  const [title, setTitle] = useState(d.title || "");
-  const [when, W] = useState(d.when);
-  const [crew, C] = useState(d.crew || []);
+  const [due, setDue] = useState(d.job?.due || "");
+  const [note, setNote] = useState(d.job?.note || "");
   useEffect(() => {
     ref.current?.showModal();
   }, []);
-  const toggle = (n) => C(crew.includes(n) ? crew.filter((x) => x !== n) : [...crew, n]);
-  const ready = title.trim() && when && crew.length;
   return (
     <dialog ref={ref} className="assign-modal" onClose={close} onClick={(e) => e.target === ref.current && ref.current.close()}>
-      <form
-        method="dialog"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!ready) return;
-          ref.current.close();
-          if (d.id) act({ op: "oneDayEdit", id: d.id, title: title.trim(), when, crew });
-          else act({ op: "oneDay", floor: d.f, section: d.sec, title: title.trim(), when, crew });
-        }}
-      >
+      <form method="dialog" onSubmit={(e) => {
+        e.preventDefault();
+        ref.current.close();
+        act(d.job ? { op: "taskMeta", id: d.job.id, due, note } : { op: "taskMeta", ...d.scope, due, note });
+      }}>
         <header>
           <div>
-            <strong>{d.id ? "Edit one-day task" : d.again ? "Schedule again" : "Add one-day task"}</strong>
-            <small>Level {d.f} · Section {d.sec}</small>
+            <strong>Notes & due date</strong>
+            <small>{scopeLabel(d.scope)}{d.job ? " · " + taskRef(d.job) : ""}</small>
           </div>
           <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
         </header>
         <div className="assign-body">
           <label className="assign-date">
-            Task or category name
-            <input name="title" required maxLength={80} list="oneday-names" value={title}
-              placeholder="e.g. Clean hallway" onChange={(e) => setTitle(e.target.value)} />
-            <datalist id="oneday-names">{[...categories, "Cleaning", "Moving stock", "Touch-ups"].map((x) => <option key={x} value={x} />)}</datalist>
+            Due date (optional)
+            <DateInput value={due} onChange={(e) => setDue(e.target.value)} />
           </label>
+          {due && <button type="button" className="link-btn" onClick={() => setDue("")}>Clear due date</button>}
+          <label className="assign-date">
+            Note (optional)
+            <textarea rows={3} maxLength={300} value={note} placeholder="e.g. Skipped: not ready — drywall repair" onChange={(e) => setNote(e.target.value)} />
+            <span className="field-count">{note.length}/300</span>
+          </label>
+          <p className="assign-note">Shown on the job in Supervisor controls, Site status and the worker's card. Due dates also go in the daily report.</p>
+        </div>
+        <footer>
+          <button type="button" onClick={() => ref.current.close()}>Cancel</button>
+          <button className="solid">Save</button>
+        </footer>
+      </form>
+    </dialog>
+  );
+}
+// Ask before going ahead (duplicate warnings, etc.). Returns [element, ask].
+function useAskFirst() {
+  const [q, setQ] = useState(null);
+  const el = q && <ConfirmModal {...q} close={() => setQ(null)} />;
+  return [el, setQ];
+}
+const MAX_NAME = 80;
+function OneDayModal({ s, d, staff, act, close }) {
+  const ref = useRef(null);
+  const today = day(new Date());
+  const [title, setTitle] = useState(d.title || "");
+  const [when, W] = useState(d.when);
+  const [crew, C] = useState(d.crew || []);
+  const [due, setDue] = useState(d.due || "");
+  const [note, setNote] = useState(d.note || "");
+  const [err, setErr] = useState("");
+  const [asking, ask] = useAskFirst();
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  const toggle = (n) => C(crew.includes(n) ? crew.filter((x) => x !== n) : [...crew, n]);
+  const fixed = fixedName(title);
+  const needs = [
+    !title.trim() && "a name",
+    title.length > MAX_NAME && "a shorter name (" + MAX_NAME + " characters max)",
+    fixed && "a name that isn't a fixed category",
+    !crew.length && "at least one person",
+  ].filter(Boolean);
+  const pickDay = (v) => {
+    if (v && v < today) return setErr("Past dates are not allowed. Pick today or a later day.");
+    setErr("");
+    W(v);
+  };
+  const save = () => {
+    ref.current.close();
+    const body = { title: title.trim(), when, crew, due, note };
+    if (d.id) act({ op: "oneDayEdit", id: d.id, ...body });
+    else act({ op: "oneDay", floor: d.f, section: d.sec, ...body });
+  };
+  return (
+    <dialog ref={ref} className="assign-modal" onClose={close} onClick={(e) => e.target === ref.current && ref.current.close()}>
+      {asking}
+      <form
+        method="dialog"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (needs.length) return;
+          // Same person + same work + same day → ask first. Different people are fine.
+          const warn = duplicateWarnings(s, { when, people: crew, excludeId: d.id, oneDay: { title, floor: d.f, section: d.sec } });
+          if (warn.length) ask({ title: "Already assigned", message: warn.join("\n") + "\n\nAssign anyway?", yes: "Assign anyway", tone: "neutral", onYes: save });
+          else save();
+        }}
+      >
+        <header>
+          <div>
+            <strong>{d.id ? "Edit one-day task" : d.again ? "Copy to another date" : "Add one-day task"}</strong>
+            <small>Level {d.f} · Section {d.sec}{d.ref ? " · " + d.ref : ""}{d.again ? " · copy of " + shortDay(d.from) : ""}</small>
+          </div>
+          <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
+        </header>
+        <div className="assign-body">
+          <label className="assign-date">
+            Task name
+            <input name="title" required value={title} placeholder="e.g. Clean saw room" onChange={(e) => setTitle(e.target.value)} />
+            <span className={"field-count" + (title.length > MAX_NAME ? " over" : "")}>{title.length}/{MAX_NAME}</span>
+          </label>
+          {fixed ? (
+            <p className="assign-error">“{fixed}” is a fixed category. Use Assign on its row in the table instead.</p>
+          ) : (
+            <p className="assign-note">Short name. Only use a one-day task for work that isn't a fixed category.</p>
+          )}
           <p className="assign-label">Date · {shortDay(when)}</p>
           {d.past ? (
-            <p className="assign-note">This day has passed, so the date stays the same to keep its history. Use Schedule again to do it on another day.</p>
+            <p className="assign-note">This day has passed, so the date stays the same to keep its history. Use Copy to another date to do it again.</p>
           ) : (
             <>
-              <QuickDates value={when} set={W} from={day(new Date())} />
+              <QuickDates value={when} set={pickDay} from={today} />
               <label className="assign-date">
-                Or pick any date
-                <DateInput required value={when} onChange={(e) => W(e.target.value)} />
+                Or pick any date (today or later)
+                <DateInput required value={when} min={today} onChange={(e) => pickDay(e.target.value)} />
               </label>
+              {err && <p className="assign-error">{err}</p>}
             </>
           )}
           <p className="assign-label">Assign to</p>
@@ -1065,24 +1200,66 @@ function OneDayModal({ d, staff, act, close }) {
               <span>{n}</span>
             </label>
           ))}
-          <p className="assign-note">Shows only on this date. It is not added to the permanent categories and does not carry over.</p>
+          <label className="assign-date">
+            Due date (optional)
+            <DateInput value={due} onChange={(e) => setDue(e.target.value)} />
+          </label>
+          {due && <button type="button" className="link-btn" onClick={() => setDue("")}>Clear due date</button>}
+          <label className="assign-date">
+            Note (optional)
+            <input maxLength={300} value={note} placeholder="e.g. Done up to 404" onChange={(e) => setNote(e.target.value)} />
+          </label>
+          <p className="assign-note">Shows only on this date. It is not added to the fixed categories and does not carry over.</p>
+          {needs.length > 0 && <p className="assign-needs">To save, add {needs.join(" and ")}.</p>}
         </div>
         <footer>
-          {d.id && (
-            <ConfirmButton className="danger footer-left" label="Remove task" yes="Remove task"
-              title={"Remove “" + d.title + "”?"}
-              message={"On " + shortDay(d.when) + ". It will be taken off everyone's list and that day's history. This can't be undone."}
-              onYes={() => { ref.current.close(); act({ op: "oneDayRemove", id: d.id }); }} />
-          )}
           <button type="button" onClick={() => ref.current.close()}>Cancel</button>
-          <button className="solid" disabled={!ready}>Save</button>
+          <button className="solid" disabled={needs.length > 0}>{d.again ? "Make copy" : "Save"}</button>
         </footer>
       </form>
     </dialog>
   );
 }
+// ⋮ menu for one job: a sheet of actions. Remove (and anything else marked
+// with confirm) asks first. Rendered into <body> so it works inside rows.
+function TaskMenu({ title, items }) {
+  const [open, setOpen] = useState(false);
+  const [confirming, setConfirming] = useState(null);
+  const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
+  const sheet = open && <MenuSheet title={title} items={items.filter(Boolean)} close={() => setOpen(false)}
+    pick={(it) => { setOpen(false); if (it.confirm) setConfirming(it); else it.onClick(); }} />;
+  const ask = confirming && <ConfirmModal {...confirming.confirm} onYes={confirming.onClick} close={() => setConfirming(null)} />;
+  return (
+    <>
+      <button type="button" className="menu-btn" aria-label={"Actions for " + title} title="Actions" onClick={(e) => { stop(e); setOpen(true); }}>⋮</button>
+      {typeof document !== "undefined" && createPortal(<>{sheet}{ask}</>, document.body)}
+    </>
+  );
+}
+function MenuSheet({ title, items, close, pick }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  return (
+    <dialog ref={ref} className="assign-modal menu-sheet" onClose={(e) => { e.stopPropagation(); close(); }}
+      onClick={(e) => { e.stopPropagation(); if (e.target === ref.current) ref.current.close(); }}>
+      <header>
+        <div><strong>{title}</strong></div>
+        <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
+      </header>
+      <div className="menu-items" role="menu">
+        {items.map((it) => (
+          <button key={it.label} type="button" role="menuitem" className={it.danger ? "danger" : ""} onClick={() => pick(it)}>
+            {it.label}
+          </button>
+        ))}
+      </div>
+    </dialog>
+  );
+}
 // One-day tasks for one floor section on the selected day.
-function OneDayList({ tasks, assign, on, today, onAdd, onAgain, onEdit, onStatus }) {
+function OneDayList({ tasks, assign, on, today, onAdd, onAgain, onEdit, onStatus, act }) {
   if (!assign && !tasks.length) return null;
   return (
     <div className="ss-oneday">
@@ -1092,26 +1269,34 @@ function OneDayList({ tasks, assign, on, today, onAdd, onAgain, onEdit, onStatus
       </div>
       {tasks.length ? (
         <ul>
-          {tasks.map((t) => (
-            <li key={t.id}>
-              <div className="ss-oneday-row">
-                <span className="ss-oneday-title">{t.title}</span>
-                <span className={"ss-state ss-" + slug(status(t))}>{status(t)}</span>
-              </div>
-              <div className="ss-oneday-row">
-                <span className="ss-who">{t.crew.length ? t.crew.map((n) => (
-                  <span key={n} className="ss-person"><i style={{ background: dot(n) }} />{n}</span>
-                )) : "Nobody assigned"}</span>
-                {assign && (
-                  <span className="ss-oneday-actions">
-                    <button type="button" className="ss-assign" onClick={() => onEdit(t)}>Edit</button>
-                    <button type="button" className="ss-assign" onClick={() => onStatus(t)}>Status</button>
-                    {status(t) !== "Completed" && <button type="button" className="ss-assign" onClick={() => onAgain(t)}>Schedule again</button>}
-                  </span>
-                )}
-              </div>
-            </li>
-          ))}
+          {tasks.map((t) => {
+            const done = t.steps.every((x) => x.done);
+            return (
+              <li key={t.id}>
+                <div className="ss-oneday-row">
+                  <span className="ss-oneday-title">{t.title} <small className="ref">{taskRef(t)}</small></span>
+                  <span className={"ss-state ss-" + slug(status(t))}>{status(t)}</span>
+                  {assign && (
+                    <TaskMenu title={t.title} items={[
+                      { label: "Edit", onClick: () => onEdit(t) },
+                      { label: "Copy to another date", onClick: () => onAgain(t) },
+                      { label: done ? "Mark not done" : "Mark done", onClick: () => act({ op: "allSteps", id: t.id, done: !done }) },
+                      { label: "Status", onClick: () => onStatus(t) },
+                      { label: "Remove", danger: true, onClick: () => act({ op: "oneDayRemove", id: t.id }),
+                        confirm: { title: "Remove “" + t.title + "”?", message: "On " + shortDay(t.when) + ". It will be taken off everyone's list and that day's history. This can't be undone.", yes: "Remove" } },
+                    ]} />
+                  )}
+                </div>
+                <div className="ss-oneday-row">
+                  <span className="ss-who">{t.crew.length ? t.crew.map((n) => (
+                    <span key={n} className="ss-person"><i style={{ background: dot(n) }} />{n}</span>
+                  )) : "Nobody assigned"}</span>
+                  {t.due && <span className={"due-chip" + (t.due < today && !done ? " late" : "")}>Due {shortDay(t.due)}</span>}
+                </div>
+                {t.note && <p className="task-note">{t.note}</p>}
+              </li>
+            );
+          })}
         </ul>
       ) : (
         <p className="ss-note">None on this day.</p>
@@ -1119,33 +1304,61 @@ function OneDayList({ tasks, assign, on, today, onAdd, onAgain, onEdit, onStatus
     </div>
   );
 }
-function AssignModal({ t, staff, act, close }) {
+// Assign one job for one day. Ticks show who is on it that day.
+function AssignModal({ s, t, staff, act, close, on }) {
   const ref = useRef(null);
-  const past = t.oneDay && t.when < day(new Date());
-  const [crew, C] = useState(t.crew);
-  const [when, W] = useState(t.when);
+  const today = day(new Date());
+  const past = t.oneDay && t.when < today;
+  const start = t.oneDay ? t.when : on && on >= today ? on : today;
+  const [when, setWhen] = useState(start);
+  const [crew, C] = useState(t.oneDay ? t.crew : crewOn(t, start));
+  const [err, setErr] = useState("");
+  const [asking, ask] = useAskFirst();
   useEffect(() => {
     ref.current?.showModal();
   }, []);
+  const W = (v) => {
+    if (v < today) return setErr("Past dates are not allowed. Pick today or a later day.");
+    setErr("");
+    setWhen(v);
+    if (!t.oneDay) C(crewOn(t, v));
+  };
   const toggle = (n) => C(crew.includes(n) ? crew.filter((x) => x !== n) : [...crew, n]);
+  const save = () => {
+    ref.current.close();
+    act({ op: "dispatch", id: t.id, when, crew });
+  };
   return (
     <dialog ref={ref} className="assign-modal" onClose={close} onClick={(e) => e.target === ref.current && ref.current.close()}>
+      {asking}
       <form
         method="dialog"
         onSubmit={async (e) => {
           e.preventDefault();
-          ref.current.close();
-          act({ op: "dispatch", id: t.id, when, crew });
+          const added = crew.filter((n) => !crewOn(t, when).includes(n));
+          const slot = t.unit ? [{ unit: t.unit, category: t.category }] : [];
+          const warn = s ? duplicateWarnings(s, { when, people: added, slots: slot, excludeId: t.id }) : [];
+          if (warn.length) ask({ title: "Already assigned", message: warn.join("\n") + "\n\nAssign anyway?", yes: "Assign anyway", tone: "neutral", onYes: save });
+          else save();
         }}
       >
         <header>
           <div>
             <strong>Assign · {t.unit ? "Unit " + t.unit : t.location || "Site"}</strong>
-            <small>{t.title}{t.category && t.category !== t.title ? " · " + t.category : ""}</small>
+            <small>{t.title}{t.category && t.category !== t.title ? " · " + t.category : ""} · {taskRef(t)}</small>
           </div>
           <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
         </header>
         <div className="assign-body">
+          <p className="assign-label">{t.oneDay ? "Date (this day only)" : "Work day"} · {shortDay(when)}</p>
+          {!past && <QuickDates value={when} set={W} from={today} />}
+          <label className="assign-date">
+            Or pick any date (today or later)
+            <DateInput required disabled={past} value={when} min={today} onChange={(e) => W(e.target.value)} />
+          </label>
+          {err && <p className="assign-error">{err}</p>}
+          {past && <p className="assign-note">This day has passed, so the task stays in its history. Use Copy to another date to do it again.</p>}
+          <p className="assign-label">On this job on {shortDay(when)}</p>
           {staff.map((n) => (
             <label key={n} className="assign-person">
               <input type="checkbox" checked={crew.includes(n)} onChange={() => toggle(n)} />
@@ -1153,13 +1366,7 @@ function AssignModal({ t, staff, act, close }) {
               <span>{n}</span>
             </label>
           ))}
-          <p className="assign-label">{t.oneDay ? "Date (this day only)" : "Work date"} · {shortDay(when)}</p>
-          {!past && <QuickDates value={when} set={W} from={day(new Date())} />}
-          <label className="assign-date">
-            Or pick any date
-            <DateInput required disabled={past} value={when} onChange={(e) => W(e.target.value)} />
-          </label>
-          {past && <p className="assign-note">This day has passed, so the task stays in its history. Use Schedule again to do it on another day.</p>}
+          {!t.oneDay && <p className="assign-note">Ticks are for {shortDay(when)} only. Other days keep their own people.</p>}
         </div>
         <footer>
           <button type="button" onClick={() => ref.current.close()}>Cancel</button>
@@ -1183,9 +1390,26 @@ function Fold({ open, className, summary, children }) {
   );
 }
 
-const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filtering, assign, on: tableDay, setPick, setDateEdit, setCatEdit, setOneDay, setStatusTask, setScopeStatus }) {
+const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filtering, filterText = "", assign, on: tableDay, setPick, setDateEdit, setCatEdit, setOneDay, setStatusTask, setScopeStatus, setMeta, expanded }) {
   const actions = (scope) => assign && <RowActions scope={scope} onAssign={setCatEdit} onStatus={setScopeStatus} />;
+  // ⋮ menu for one job (a unit's category, or a level's metal-door category).
+  const jobMenu = (scope, job, title) => {
+    const done = job && job.steps.every((x) => x.done);
+    return (
+      <TaskMenu title={title} items={[
+        { label: "Assign", onClick: () => setCatEdit(scope) },
+        { label: "Status", onClick: () => setScopeStatus(scope) },
+        job && { label: done ? "Mark not done" : "Mark all done", onClick: () => act({ op: "allSteps", id: job.id, done: !done }) },
+        { label: "Notes & due date", onClick: () => setMeta({ scope, job }) },
+        job && { label: "Remove job record", danger: true, onClick: () => act({ op: "taskRemove", id: job.id }),
+          confirm: { title: "Remove the " + title + " record?", message: "Its people, ticks, status, note and due date are deleted on every day. The unit stays in the table as not started. This can't be undone.", yes: "Remove" } },
+      ]} />
+    );
+  };
   const shown = jobs.filter(match);
+  // While filtering, a typed unit number also shows that unit even with no jobs yet.
+  const hitQ = filterText.trim();
+  const unitHit = (u) => filtering && /^\d{3,5}$/.test(hitQ) && u === hitQ;
   const today = day(new Date(), s.tz);
   const on = tableDay || today;
   const late = (list) => list.filter((t) => carried(t, today)).length;
@@ -1199,33 +1423,33 @@ const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filt
         const fJobs = shown.filter((t) => (t.unit && floor(t.unit) === f) || (t.common && t.floor === f));
         const fCommon = fJobs.filter((t) => t.common);
         const fOne = oneDays.filter((t) => t.floor === f);
-        if (filtering && !fJobs.length && !fOne.length) return null;
+        if (filtering && !fJobs.length && !fOne.length && !unitsOn(f).some(unitHit)) return null;
         return (
-          <Fold key={f} className="ss-floor" open={filtering} summary={<>
+          <Fold key={f} className="ss-floor" open={filtering || expanded} summary={<>
               <span className="ss-title">Level {f}<Late n={late(fJobs)} />{actions({ floor: f })}</span>
               <small>{fJobs.length ? progress(fJobs) || fJobs.length + " jobs" : "No work yet"}</small>
             </>}>{() => (<>
             {Object.entries(sections).map(([sec, suffixes]) => {
               const sJobs = fJobs.filter((t) => t.unit && section(t.unit) === sec);
               const sOne = fOne.filter((t) => t.section === sec);
-              if (filtering && !sJobs.length && !sOne.length) return null;
+              if (filtering && !sJobs.length && !sOne.length && !suffixes.some((x) => unitHit(f + x))) return null;
               const units = suffixes.map((x) => f + x);
               return (
-                <Fold key={sec} className="ss-section" open={filtering} summary={
+                <Fold key={sec} className="ss-section" open={filtering || expanded} summary={
                     <span className="ss-title">Section {sec}<Late n={late(sJobs)} />{actions({ floor: f, section: sec })}</span>
-                  }>{() => [<OneDayList key="oneday" tasks={sOne} assign={assign} on={on} today={today}
+                  }>{() => [<OneDayList key="oneday" tasks={sOne} assign={assign} on={on} today={today} act={act}
                       onAdd={() => setOneDay({ f, sec, when: on < today ? today : on })}
-                      onAgain={(t) => setOneDay({ f, sec, title: t.title, crew: t.crew, when: shiftDay(on < today ? today : on, 1), again: true })}
-                      onEdit={(t) => setOneDay({ f, sec, id: t.id, title: t.title, crew: t.crew, when: t.when, past: t.when < today })}
+                      onAgain={(t) => setOneDay({ f, sec, title: t.title, crew: t.crew, due: t.due, note: t.note, from: t.when, when: shiftDay(t.when < today ? today : t.when, 1) < today ? today : shiftDay(t.when < today ? today : t.when, 1), again: true })}
+                      onEdit={(t) => setOneDay({ f, sec, id: t.id, ref: t.ref, title: t.title, crew: t.crew, due: t.due, note: t.note, when: t.when, past: t.when < today })}
                       onStatus={setStatusTask} />, ...unitCategories.map((c) => {
                     const inCat = (t) => t.kind === "Install" && t.category === c;
                     const cJobs = sJobs.filter(inCat);
-                    if (filtering && !cJobs.length) return null;
+                    if (filtering && !cJobs.length && !units.some(unitHit)) return null;
                     // Only units that have this kind of work (e.g. pocket doors) are listed.
                     const cUnits = units.filter((u) => cJobs.some((t) => t.unit === u) || unitSteps(u, c, specs, bath).length);
                     if (!cUnits.length) return null;
                     return (
-                      <Fold key={c} className="ss-category" open={filtering} summary={<>
+                      <Fold key={c} className="ss-category" open={filtering || expanded} summary={<>
                           <span className="ss-title">
                             {c}
                             <Late n={late(cJobs)} />
@@ -1241,19 +1465,28 @@ const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filt
                         <ul className="ss-units">
                           {cUnits.map((u) => {
                             const uJobs = cJobs.filter((t) => t.unit === u);
-                            if (filtering && !uJobs.length) return null;
+                            if (filtering && !uJobs.length && !unitHit(u)) return null;
+                            if (filtering && hitQ && /^\d{3,5}$/.test(hitQ) && u !== hitQ) return null;
                             const state = unitState(uJobs);
+                            const job = uJobs[0];
+                            const who = job ? crewOn(job, on) : [];
+                            const planned = unitSteps(u, c, specs, bath).length;
                             return (
                               <li key={u}>
-                                <Fold open={filtering} summary={<>
+                                <Fold open={filtering || expanded} summary={<>
                                     <span className="ss-title">
                                       Unit {u}
-                                      <Late n={late(uJobs)} />
-                                      {actions({ floor: f, section: sec, category: c, unit: u })}
+                                      <small className="ref">{job ? taskRef(job) : ""}</small>
+                                      {assign && jobMenu({ floor: f, section: sec, category: c, unit: u }, job, "Unit " + u + " · " + c)}
                                     </span>
                                     <span className={"ss-state ss-" + state.replace(/\s/g, "-").toLowerCase()}>
-                                      {state} {progress(uJobs) && "· " + progress(uJobs)}
+                                      {state} · {job ? progress(uJobs) : "0 of " + plural(planned, "item")}
                                     </span>
+                                    <span className="ss-unit-who">
+                                      {who.length ? who.map((n) => <span key={n} className="ss-person"><i style={{ background: dot(n) }} />{n}</span>)
+                                        : <span className="ss-none">Nobody on {on === today ? "today" : shortDay(on)}</span>}
+                                    </span>
+                                    <JobFacts t={job} today={today} />
                                   </>}>{() => <UnitDetail act={act} s={s} u={u} c={c} jobs={uJobs} onPick={assign ? setPick : undefined} />}
                                 </Fold>
                               </li>
@@ -1267,20 +1500,27 @@ const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filt
               );
             })}
             {(metal[f] > 0 || fCommon.length > 0) && (!filtering || fCommon.length > 0) && (
-              <Fold className="ss-section ss-common" open={filtering} summary={<>
+              <Fold className="ss-section ss-common" open={filtering || expanded} summary={<>
                   <span className="ss-title">Common areas · metal doors<Late n={late(fCommon)} /></span>
                   <small>{metal[f]} metal door{metal[f] === 1 ? "" : "s"} · no section</small>
                 </>}>{() => floorCategories.map((c) => {
                   const cJobs = fCommon.filter((t) => t.category === c);
                   if (filtering && !cJobs.length) return null;
                   const state = unitState(cJobs);
+                  const job = cJobs[0];
+                  const who = job ? crewOn(job, on) : [];
                   return (
-                    <Fold key={c} className="ss-category" open={filtering} summary={<>
+                    <Fold key={c} className="ss-category" open={filtering || expanded} summary={<>
                         <span className="ss-title">
                           {c}
-                          <Late n={late(cJobs)} />
-                          {actions({ floor: f, category: c })}
+                          <small className="ref">{job ? taskRef(job) : ""}</small>
+                          {assign && jobMenu({ floor: f, category: c }, job, "Level " + f + " · " + c)}
                         </span>
+                        <span className="ss-unit-who">
+                          {who.length ? who.map((n) => <span key={n} className="ss-person"><i style={{ background: dot(n) }} />{n}</span>)
+                            : <span className="ss-none">Nobody on {on === today ? "today" : shortDay(on)}</span>}
+                        </span>
+                        <JobFacts t={job} today={today} />
                         <span className={"ss-state ss-" + state.replace(/\s/g, "-").toLowerCase()}>
                           {state}{progress(cJobs) && " · " + progress(cJobs)}
                         </span>
@@ -1329,18 +1569,20 @@ function SiteStatus(props) {
   const [oneDay, setOneDay] = useState(null);
   const [statusTask, setStatusTask] = useState(null);
   const [scopeStatus, setScopeStatus] = useState(null);
+  const [meta, setMeta] = useState(null);
   const picked = pick && props.jobs.find((t) => t.id === pick.id);
   return (
     <>
       {dateEdit && <DatesModal d={dateEdit} act={props.act} close={() => setDateEdit(null)} />}
-      {catEdit && <CategoryAssignModal s={props.s} scope={catEdit} act={act} close={() => setCatEdit(null)} />}
+      {catEdit && <CategoryAssignModal s={props.s} scope={catEdit} on={props.on} act={act} close={() => setCatEdit(null)} />}
       {scopeStatus && <ScopeStatusModal s={props.s} scope={scopeStatus} act={props.act} close={() => setScopeStatus(null)} />}
-      {picked && <AssignModal t={picked} staff={props.s.staff} act={props.act} close={() => setPick(null)} />}
-      {oneDay && <OneDayModal d={oneDay} staff={props.s.staff} act={props.act} close={() => setOneDay(null)} />}
+      {meta && <MetaModal d={meta} act={props.act} close={() => setMeta(null)} />}
+      {picked && <AssignModal s={props.s} t={picked} on={props.on} staff={props.s.staff} act={props.act} close={() => setPick(null)} />}
+      {oneDay && <OneDayModal s={props.s} d={oneDay} staff={props.s.staff} act={props.act} close={() => setOneDay(null)} />}
       {statusTask && (
         <StatusModal task={props.jobs.find((t) => t.id === statusTask.id) || statusTask} staff={props.s.staff} act={props.act} close={() => setStatusTask(null)} />
       )}
-      <SiteTree {...props} act={act} card={card} match={match} setPick={setPick} setDateEdit={setDateEdit} setCatEdit={setCatEdit} setOneDay={setOneDay} setStatusTask={setStatusTask} setScopeStatus={setScopeStatus} />
+      <SiteTree {...props} act={act} card={card} match={match} setPick={setPick} setDateEdit={setDateEdit} setCatEdit={setCatEdit} setOneDay={setOneDay} setStatusTask={setStatusTask} setScopeStatus={setScopeStatus} setMeta={setMeta} />
     </>
   );
 }
@@ -1444,21 +1686,22 @@ function DaySummary({ s, on, today }) {
       const t = x.task;
       const lv = t.unit ? floor(t.unit) : t.floor || "";
       const sec = t.unit ? section(t.unit) : t.oneDay ? t.section : "";
-      const key = lv + "/" + sec;
-      if (!groups.has(key)) groups.set(key, { lv, sec, items: new Map(), list: [] });
+      // Fixed work: one line per section. Each one-day task gets its own line.
+      const key = lv + "/" + sec + (t.oneDay ? "/" + t.id : "");
+      if (!groups.has(key)) groups.set(key, { lv, sec, items: new Map(), list: [], oneDay: t.oneDay, key });
       const g = groups.get(key);
       g.list.push(x);
       const name = t.oneDay ? t.title : t.category || t.title;
       if (!g.items.has(name)) g.items.set(name, []);
       if (t.unit) g.items.get(name).push(t.unit);
     }
-    return [...groups.values()].sort((a, b) => b.lv.localeCompare(a.lv) || a.sec.localeCompare(b.sec));
+    return [...groups.values()].sort((a, b) => b.lv.localeCompare(a.lv) || a.sec.localeCompare(b.sec) || (a.oneDay ? 1 : 0) - (b.oneDay ? 1 : 0));
   };
   return (
     <section className="day-assign" aria-label="Daily assign summary">
       <div className="day-assign-head">
         <strong>Daily assign summary</strong>
-        <small>{jobs} jobs · {rows.length} {rows.length === 1 ? "person" : "people"} working</small>
+        <small>{plural(jobs, "job")} · {rows.length} {rows.length === 1 ? "person" : "people"} working · {itemCount(rows.flatMap(([, xs]) => xs).map((x) => x.task).filter((t, i, a) => a.indexOf(t) === i)) || "0 items"}</small>
       </div>
       {rows.length ? (
         <ul className="day-assign-people">
@@ -1467,16 +1710,18 @@ function DaySummary({ s, on, today }) {
               <details open>
                 <summary>
                   <span className="ss-person"><i style={{ background: dot(name) }} />{name}</span>
-                  <span className="day-assign-count">{xs.length} job{xs.length > 1 ? "s" : ""} · {done(xs)} done</span>
+                  <span className="day-assign-count">{plural(xs.length, "job")} · {done(xs)} done · {itemCount(xs.map((x) => x.task))}</span>
                 </summary>
                 <ul className="day-assign-lines">
                   {lines(xs).map((g) => (
-                    <li key={g.lv + "/" + g.sec}>
+                    <li key={g.key}>
                       <b className="day-assign-where">{g.lv ? "Lv " + g.lv : "Site"}{g.sec ? " · " + g.sec : g.lv ? " · common" : ""}</b>
                       <span className="day-assign-what">
+                        {g.oneDay && <small className="ref">one-day</small>}
                         {[...g.items].map(([what, units]) => what + (units.length ? " " + units.join(", ") : "")).join(" · ")}
+                        {g.list.some((x) => x.task.due) && <span className="due-chip">Due {shortDay(g.list.map((x) => x.task.due).filter(Boolean).sort()[0])}</span>}
                       </span>
-                      <small className="day-assign-done">{done(g.list)}/{g.list.length}</small>
+                      <small className="day-assign-done">{done(g.list)} of {plural(g.list.length, "job")} done</small>
                     </li>
                   ))}
                 </ul>
@@ -1563,9 +1808,23 @@ function StaffList({ staff, tasks, actor, act }) {
   );
 }
 const matchAll = () => true;
+// Filter used by Site status and Supervisor controls.
+const matcher = (text) => {
+  const q = text.trim().toLowerCase();
+  return (t) =>
+    !q ||
+    [
+      t.title, t.unit, t.category, t.kind, status(t), everyone(t).join(" "), t.location, taskRef(t), t.note,
+      "floor level lv " + (t.oneDay || t.common ? t.floor : floor(t.unit)),
+      t.unit ? "section " + section(t.unit) : t.oneDay ? "section " + t.section : "",
+      !everyone(t).length ? "unassigned" : "",
+    ].join(" ").toLowerCase().includes(q);
+};
 function Admin({ s, act, today, actor, card }) {
   const d = s.drafts?.[0];
   const [tableDay, setTableDay] = useState(today);
+  const [q, setQ] = useState("");
+  const [expand, setExpand] = useState({ open: false, key: 0 });
   return (
     <div className="admin">
       <div className="admin-bar">
@@ -1579,7 +1838,15 @@ function Admin({ s, act, today, actor, card }) {
         <div className="admin-assign">
           <DayNav on={tableDay} today={today} set={setTableDay} label="Day shown for one-day tasks" />
           <DaySummary s={s} on={tableDay} today={today} />
-          <SiteStatus s={s} admin act={act} jobs={s.tasks} match={matchAll} card={card} filtering={false} assign on={tableDay} />
+          <div className="table-tools">
+            <input aria-label="Find in the table" placeholder="Find a unit, level, trade, person or ID" value={q} onChange={(e) => setQ(e.target.value)} />
+            <div className="table-tools-buttons">
+              <button type="button" onClick={() => setExpand((x) => ({ open: true, key: x.key + 1 }))}>Expand all</button>
+              <button type="button" onClick={() => { setQ(""); setExpand((x) => ({ open: false, key: x.key + 1 })); }}>Collapse all</button>
+            </div>
+          </div>
+          <SiteStatus key={expand.key} s={s} admin act={act} jobs={s.tasks} match={q.trim() ? matcher(q) : matchAll} filterText={q} card={card}
+            filtering={!!q.trim()} expanded={expand.open} assign on={tableDay} />
         </div>
       </details>
       <details>
@@ -1792,28 +2059,13 @@ export default function Page() {
     who = actor;
   const jobs = s?.tasks || [],
     // Only jobs the supervisor set for today; nothing carries over.
-    daily = jobs.filter((t) => t.when === today),
+    daily = jobs.filter((t) => crewOn(t, today).length),
     card = (t) => <Job key={t.id} t={t} actor={actor} act={act} />;
   const selectedDay = reportDay || today;
-  const viewDay = workDay && workDay < today ? workDay : today;
-  const past = tab === "Today" && s && viewDay < today ? workOn(s, who, viewDay) : [];
+  const viewDay = workDay || today;
+  const past = tab === "Today" && s && viewDay !== today ? workOn(s, who, viewDay) : [];
   const dailyLog = tab === "Report" && s ? report(s, selectedDay) : "";
-  const match = (t) =>
-    [
-      t.title,
-      t.unit,
-      t.category,
-      t.kind,
-      status(t),
-      t.crew.join(" "),
-      t.location,
-      "floor level lv " + (t.oneDay || t.common ? t.floor : floor(t.unit)),
-      "section " + section(t.unit),
-      !t.crew.length ? "unassigned" : "",
-    ]
-      .join(" ")
-      .toLowerCase()
-      .includes(filter.toLowerCase());
+  const match = matcher(filter);
   return (
     !data ? (
       <main className="loading" aria-busy="true" aria-label="Loading">
@@ -1868,21 +2120,34 @@ export default function Page() {
         <>
 
           <small>
-            {formatSiteDay(today)}
+            {(() => {
+              // Show the day being viewed; mention today when it differs.
+              const shown = tab === "Today" ? viewDay : tab === "Report" ? selectedDay : today;
+              return shown === today ? "Today · " + formatSiteDay(today) : "Viewing " + formatSiteDay(shown) + " · today is " + formatSiteDay(today);
+            })()}
             {s.deadline ? " · Project due " + formatSiteDay(s.deadline) : ""}
           </small>
-          <h1>{tab === "Today" && viewDay < today ? "My jobs" : menuLabels[tab]}</h1>
+          <h1>{tab === "Today" && viewDay !== today ? "My jobs" : menuLabels[tab]}</h1>
           <fieldset className="content">
             {tab === "Today" && (
               <>
-                <DayNav on={viewDay} today={today} max={today} label="Choose a day"
-                  set={(d) => setWorkDay(d >= today ? "" : d)} />
+                <DayNav on={viewDay} today={today} label="Choose a day"
+                  set={(d) => setWorkDay(d === today ? "" : d)} />
                 {viewDay === today ? (
                   <>
                     <p className="day-summary">
-                      {daily.filter((t) => t.crew.includes(who)).length} jobs for {who}
+                      {plural(daily.filter((t) => crewOn(t, today).includes(who)).length, "job")} for {who} today
                     </p>
-                    {daily.filter((t) => t.crew.includes(who)).map(card)}
+                    {daily.filter((t) => crewOn(t, today).includes(who)).length
+                      ? daily.filter((t) => crewOn(t, today).includes(who)).map(card)
+                      : <p className="empty">Nothing assigned to you yet for today.</p>}
+                  </>
+                ) : viewDay > today ? (
+                  <>
+                    <p className="day-summary">{plural(past.filter((x) => x.assigned).length, "job")} planned so far · view only</p>
+                    {past.filter((x) => x.assigned).length ? past.filter((x) => x.assigned).map((x) => <PastJob key={x.task.id} item={x} planned />) : (
+                      <p className="empty">Nothing assigned yet for this day. The supervisor assigns each day's work, so check back later.</p>
+                    )}
                   </>
                 ) : (
                   <>
@@ -1914,9 +2179,10 @@ export default function Page() {
                     onChange={(e) => F(e.target.value)}
                   />
                 </Field>
+                {Object.keys(s.schedules).length > 0 && <p className="sched-head">Trade schedules (planning dates)</p>}
                 {Object.entries(s.schedules).map(([k, v]) => (
-                  <p key={k}>
-                    {k} · {shortDay(v.start)} → {shortDay(v.end)}{" "}
+                  <p key={k} className="sched-line">
+                    {(([f, sec, c]) => "Level " + f + " · " + (sec ? "Section " + sec : "common areas") + " · " + c)(k.split("/"))} · {shortDay(v.start)} → {shortDay(v.end)}{" "}
                     {v.end < today
                       ? "· Overdue"
                       : (Date.parse(v.end) - Date.parse(today)) / 86400000 <= 2
@@ -1929,23 +2195,21 @@ export default function Page() {
             )}
             {tab === "Dispatch" && (
               <>
-                <p>Today’s assignments · {daily.length} jobs</p>
-                {[...s.staff, "Unassigned"].map((n) => (
-                  <article key={n}>
-                    <h3>{n}</h3>
-                    {daily
-                      .filter((t) =>
-                        n === "Unassigned"
-                          ? !t.crew.length
-                          : t.crew.includes(n),
-                      )
-                      .map((t) => (
+                <p>Today’s assignments · {plural(daily.length, "job")} · same count as the supervisor's Daily assign summary</p>
+                {s.staff.filter((n) => daily.some((t) => crewOn(t, today).includes(n))).map((n) => {
+                  const mine = daily.filter((t) => crewOn(t, today).includes(n));
+                  return (
+                    <article key={n}>
+                      <h3>{n} · {plural(mine.length, "job")}, {mine.filter((t) => status(t) === "Completed").length} done</h3>
+                      {mine.map((t) => (
                         <p key={t.id}>
-                          {t.unit} · {t.title}
+                          {taskRef(t)} · {t.unit ? "Unit " + t.unit + " · " : ""}{t.title}
                         </p>
                       ))}
-                  </article>
-                ))}
+                    </article>
+                  );
+                })}
+                {!daily.length && <p className="empty">Nobody is assigned for today yet.</p>}
               </>
             )}
             {tab === "Report" && (

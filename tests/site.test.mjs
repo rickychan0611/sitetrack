@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { seed, apply, section, layouts, report, day, status, carried, taskStatuses, workOn } from "../lib/site.mjs";
+// The "completed" part of a daily report: everything before the later sections.
+const done = (log) => log.split(/\n\n\d+\. (?=Not finished|Blocked|Due in|By person|Planned for|Site Cleaning)/)[0];
 test("section suffixes and layout are independent", () => {
   assert.deepEqual(
     Array.from({ length: 16 }, (_, i) => section(String(601 + i))),
@@ -68,7 +70,8 @@ test("date boundaries, punch/extra removed and blocked work", () => {
     t = s.tasks[0];
   apply(s, { op: "block", id: t.id, note: "Missing stock" }, "Alex", false);
   assert.throws(() => apply(s, { op: "extra", category: "Cleaning", unit: "609", location: "Entry", title: "Sweep" }, "Jo", false), /Unknown action/);
-  assert.doesNotMatch(report(s), /Missing stock/);
+  // Blockers are reported with their reason, not as completed work.
+  assert.match(report(s), /Blocked\n- Entry casing \(Unit 606\) — Missing stock · Alex/);
   assert.match(report(s), /No completed work recorded/);
   assert.equal(s.tasks.filter((t) => t.kind === "Install").length, 4);
 });
@@ -87,7 +90,7 @@ test("all supervisor statuses preserve steps, blockers and crew until automatic 
     apply(s, action, "Alex", true);
     assert.equal(s.events.length, count);
     assert.equal(status(task), state);
-    assert.equal(report(s).includes("- Entry casing"), state === "Completed");
+    assert.equal(done(report(s)).includes("- Entry casing"), state === "Completed");
     assert.equal(carried(task, "2099-01-01"), false); // nothing carries over
   }
   apply(s, { op: "supervisorStatus", id: task.id, state: null }, "Alex", true);
@@ -109,17 +112,19 @@ test("daily log separates dated assignments from completed jobs and subitems", (
   set(open, "supervisorStatus", { state: "Completed", worker: "Sam" });
   const partial = report(s, today);
   assert.match(partial, /On-site personnel: Alex, Jo\n/);
-  assert.match(partial, /Entry casing — Fit casing/);
-  assert.match(partial, /Window sill \(Unit 608\)/);
-  assert.doesNotMatch(partial, /Sam|Bypass handle|Baseboard|Finish joints/);
-  assert.doesNotMatch(partial.split("\n").slice(4).join("\n"), /Alex|Jo/);
+  assert.match(done(partial), /Entry casing — Fit casing/);
+  assert.match(done(partial), /Window sill \(Unit 608\)/);
+  assert.doesNotMatch(done(partial), /Sam|Bypass handle|Baseboard|Finish joints/);
+  // Unfinished assigned work and per-person totals are listed too.
+  assert.match(partial, /Not finished\n- Entry casing \(Unit 606\) — 1 of 2 items · Alex\n- Bypass handle \(Unit 607\) — 0 of 1 item · Jo/);
+  assert.match(partial, /By person\n- Alex: 1 job, 0 done · 1 of 2 items\n- Jo: 1 job, 0 done · 0 of 1 items/);
   set(multi, "step", { index: 1, done: true });
-  assert.equal(report(s, today).match(/- Entry casing/g).length, 1);
-  assert.doesNotMatch(report(s, today), /Fit casing|Finish joints/);
+  assert.equal(done(report(s, today)).match(/- Entry casing/g).length, 1);
+  assert.doesNotMatch(done(report(s, today)), /Fit casing|Finish joints/);
   set(open, "supervisorStatus", { state: "Unassigned" });
   set(multi, "block", { note: "Inspection" });
   assert.match(report(s, today), /No completed work recorded/);
-  assert.match(report(s, yesterday), /Baseboard \(Unit 609\)/);
+  assert.match(done(report(s, yesterday)), /Baseboard \(Unit 609\)/);
 });
 
 test("later crew changes and reopening preserve the prior day's report", () => {
@@ -135,7 +140,7 @@ test("later crew changes and reopening preserve the prior day's report", () => {
   assert.match(closed, /- Entry casing \(Unit 606\)/);
   edit("step", {index: 1, done: false}, "2030-03-11T07:01Z");
   edit("dispatch", {when: "2030-03-11", crew: ["Sam"]}, "2030-03-11T07:02Z");
-  assert.equal(report(s, "2030-03-10"), closed);
+  assert.equal(done(report(s, "2030-03-10")), done(closed));
   assert.match(report(s, "2030-03-11"), /On-site personnel: Sam\n\nNo completed work recorded/);
 });
 
@@ -221,7 +226,7 @@ test("the daily log lists a finished one-day task under its own title", () => {
   const t = s.tasks.at(-1);
   apply(s, { op: "step", id: t.id, index: 0, done: true }, "Jo", false, at);
   const log = report(s, "2030-09-01");
-  assert.match(log, /\n1\. Clean hallway\n- Level 6 · Section A\n/);
+  assert.match(log, /\n1\. Clean hallway\n- Level 6 · Section A · Jo\n/);
   assert.doesNotMatch(log, /One-day/);
 });
 
@@ -287,8 +292,9 @@ test("supervisor assigns and sets status for a whole level, section, category or
   assert.ok(lv4.every((t) => t.crew.includes("Jo") && t.when === "2031-01-06"));
   assert.ok(lv4.some((t) => t.common && t.category === "Metal door closer"));
   // Remove Jo from one section only.
-  sup({ op: "assignScope", floor: "4", section: "B", remove: ["Jo"] });
-  assert.ok(s.tasks.filter((t) => ["09", "10", "11", "16"].includes((t.unit || "").slice(-2)) && t.unit.startsWith("4")).every((t) => !t.crew.includes("Jo")));
+  // Removing is for a chosen day; jobs left with nobody and no progress are cleaned up.
+  sup({ op: "assignScope", floor: "4", section: "B", remove: ["Jo"], when: "2031-01-06" });
+  assert.equal(s.tasks.filter((t) => ["09", "10", "11", "16"].includes((t.unit || "").slice(-2)) && (t.unit || "").startsWith("4")).length, 0);
   // One unit's category.
   sup({ op: "statusScope", floor: "4", section: "A", category: "Baseboard", unit: "412", state: "Completed" });
   assert.equal(status(s.tasks.find((t) => t.unit === "412" && t.category === "Baseboard")), "Completed");
@@ -300,8 +306,8 @@ test("supervisor assigns and sets status for a whole level, section, category or
   assert.throws(() => apply(s, { op: "statusScope", floor: "4", state: "Completed" }, "Jo", false, at), /Supervisor/);
   assert.throws(() => sup({ op: "statusScope", floor: "4", section: "A", category: "Metal doors", state: "Completed" }), /no section/);
   // Worker ticks a whole checklist, then clears it.
-  const t = s.tasks.find((x) => x.unit === "409" && x.category === "Door casing");
-  t.crew = ["Sam"];
+  sup({ op: "assignScope", floor: "3", section: "A", category: "Door casing", unit: "312", add: ["Sam"], when: "2031-01-05" });
+  const t = s.tasks.find((x) => x.unit === "312" && x.category === "Door casing");
   apply(s, { op: "allSteps", id: t.id, done: true }, "Sam", false, at);
   assert.ok(t.steps.every((x) => x.done));
   apply(s, { op: "allSteps", id: t.id, done: false }, "Sam", false, at);
@@ -318,4 +324,106 @@ test("assigning rules for AI agents list every fixed category", async () => {
   const md = agentRulesMarkdown();
   for (const c of categories) assert.ok(md.includes(c), c);
   assert.match(md, /Nothing carries over/);
+});
+
+test("P0-1: a person ticked for a day is on that day's plan, even if already on the job another day", async () => {
+  const { assignedOn, crewOn, crewAt } = await import("../lib/site.mjs");
+  const s = seed(true, "UTC", false);
+  s.staff.push("Ivan");
+  s.tasks = [];
+  const sup = (a, on) => apply(s, a, "Alex", true, new Date(on + "T18:00Z"));
+  // Ivan on Door installation · Unit 207 (Level 2 · Section C) for Fri, Dec 4.
+  sup({ op: "assignScope", floor: "2", section: "C", category: "Door installation", unit: "207", add: ["Ivan"], when: "2026-12-04" }, "2026-12-04");
+  const t = s.tasks.find((x) => x.unit === "207" && x.category === "Door installation");
+  // Saturday: the dialog sends Ivan as ticked for Sat, Dec 5 (always, even with no change).
+  sup({ op: "assignScope", floor: "2", section: "C", category: "Door installation", unit: "207", add: ["Ivan"], when: "2026-12-05" }, "2026-12-05");
+  assert.deepEqual(crewOn(t, "2026-12-05"), ["Ivan"]);
+  assert.deepEqual(assignedOn(s, "2026-12-05", "2026-12-05").people.Ivan.map((x) => x.task), [t]);
+  assert.equal(workOn(s, "Ivan", "2026-12-05").filter((x) => x.assigned).length, 1);
+  // Friday's record is kept as history.
+  assert.deepEqual(crewAt(s, t, "2026-12-04"), ["Ivan"]);
+  // Saving again with no change writes nothing new and loses nothing.
+  sup({ op: "assignScope", floor: "2", section: "C", category: "Door installation", unit: "207", add: ["Ivan"], when: "2026-12-05" }, "2026-12-05");
+  assert.deepEqual(crewOn(t, "2026-12-05"), ["Ivan"]);
+  // Past days can't be changed.
+  assert.throws(() => sup({ op: "assignScope", floor: "2", section: "C", category: "Door installation", unit: "207", add: ["Ivan"], when: "2026-12-04" }, "2026-12-05"), /Past days/);
+});
+
+test("P0-4: assign then unassign returns totals to where they were", async () => {
+  const { assignedOn } = await import("../lib/site.mjs");
+  const s = seed(true, "UTC", false);
+  const at = new Date("2026-12-05T18:00Z");
+  const sup = (a) => apply(s, a, "Alex", true, at);
+  const before = s.tasks.length;
+  sup({ op: "assignScope", floor: "2", section: "C", category: "Window sill", unit: "201", add: ["Sam"], when: "2026-12-05" });
+  assert.equal(s.tasks.length, before + 1);
+  sup({ op: "assignScope", floor: "2", section: "C", category: "Window sill", unit: "201", remove: ["Sam"], when: "2026-12-05" });
+  assert.equal(s.tasks.length, before);
+  assert.equal(assignedOn(s, "2026-12-05", "2026-12-05").people.Sam.length, 0);
+  // A job with progress is kept when its last person is taken off.
+  sup({ op: "assignScope", floor: "2", section: "C", category: "Window sill", unit: "201", add: ["Sam"], when: "2026-12-05" });
+  const t = s.tasks.at(-1);
+  apply(s, { op: "step", id: t.id, index: 0, done: true }, "Sam", false, at);
+  sup({ op: "assignScope", floor: "2", section: "C", category: "Window sill", unit: "201", remove: ["Sam"], when: "2026-12-05" });
+  assert.ok(s.tasks.includes(t));
+  // Any job record can be removed by the supervisor.
+  sup({ op: "taskRemove", id: t.id });
+  assert.ok(!s.tasks.includes(t));
+});
+
+test("P0-5: ticking with All or a supervisor status still reports the work done that day", () => {
+  const s = seed(true, "UTC", false);
+  const t = s.tasks[0];
+  const on = "2026-12-05";
+  t.when = on;
+  apply(s, { op: "allSteps", id: t.id, done: true }, "Alex", false, new Date(on + "T18:00Z"));
+  const log = report(s, on);
+  assert.doesNotMatch(log, /No completed work recorded/);
+  assert.match(log, /1\. Door casing\n- Entry casing \(Unit 606\) · Alex/);
+  assert.match(log, /By person\n- Alex: 1 job, 1 done · 2 of 2 items/);
+});
+
+test("P1-1: due dates, IDs and notes; duplicates warn only for the same person", async () => {
+  const { duplicateWarnings, taskRef, scopeSlots } = await import("../lib/site.mjs");
+  const s = seed(true, "UTC", false);
+  const at = new Date("2026-12-05T18:00Z");
+  const sup = (a) => apply(s, a, "Alex", true, at);
+  sup({ op: "assignScope", floor: "4", section: "C", category: "Baseboard", unit: "408", add: ["Sam"], when: "2026-12-05" });
+  const bb = s.tasks.at(-1);
+  assert.equal(taskRef(bb), "408-BB");
+  sup({ op: "taskMeta", id: bb.id, due: "2026-12-09", note: "Done up to 404" });
+  assert.equal(bb.due, "2026-12-09");
+  assert.match(report(s, "2026-12-05"), /Due in the next 7 days\n- 408-BB · Baseboard \(Unit 408\) · due Wed, Dec 9 · Sam/);
+  // One-day task that repeats Sam's fixed Baseboard 408 work → warning for Sam only.
+  const od = { title: "Baseboard 408", floor: "4", section: "C" };
+  assert.equal(duplicateWarnings(s, { when: "2026-12-05", people: ["Sam"], oneDay: od }).length, 1);
+  assert.equal(duplicateWarnings(s, { when: "2026-12-05", people: ["Jo"], oneDay: od }).length, 0);
+  sup({ op: "oneDay", ...od, when: "2026-12-05", crew: ["Sam"], due: "2026-12-09" });
+  assert.match(s.tasks.at(-1).ref, /^OD-\d+$/);
+  // Assigning the fixed row again to Sam that day now warns about the one-day task.
+  const slots = scopeSlots(s, { floor: "4", section: "C", category: "Baseboard", unit: "408" });
+  assert.equal(duplicateWarnings(s, { when: "2026-12-05", people: ["Sam"], slots }).length, 1);
+  assert.equal(duplicateWarnings(s, { when: "2026-12-05", people: ["Jo"], slots }).length, 0);
+  // Same one-day task twice for the same person warns; a fixed category name is refused.
+  assert.equal(duplicateWarnings(s, { when: "2026-12-05", people: ["Sam"], oneDay: { title: "baseboard  408", floor: "4", section: "C" } }).length, 2);
+  assert.throws(() => sup({ op: "oneDay", title: "Window sills", floor: "4", section: "C", when: "2026-12-05", crew: ["Sam"] }), /fixed category/);
+  assert.throws(() => sup({ op: "oneDay", title: "Clean", floor: "4", section: "C", when: "2026-12-04", crew: ["Sam"] }), /Past dates/);
+});
+
+test("existing jobs convert to per-day records, keeping past days from history", async () => {
+  const { upgrade, crewAt, crewOn } = await import("../lib/site.mjs");
+  const s = seed(true, "UTC", false);
+  const t = s.tasks[0];
+  t.when = "2026-12-04"; t.crew = ["Alex"];
+  // Friday's crew was Alex; on Saturday it was changed to Jo (old single-date model).
+  apply(s, { op: "supervisorStatus", id: t.id, state: "Assigned" }, "Alex", true, new Date("2026-12-04T18:00Z"));
+  s.reportHistory[t.id]["2026-12-05"] = { when: "2026-12-04", crew: ["Alex"], state: "Assigned", override: true, checked: [false, false] };
+  t.when = "2026-12-05"; t.crew = ["Jo"];
+  upgrade(s);
+  assert.deepEqual(t.days, { "2026-12-04": ["Alex"], "2026-12-05": ["Jo"] });
+  assert.deepEqual(crewAt(s, t, "2026-12-04"), ["Alex"]);
+  assert.deepEqual(crewOn(t, "2026-12-05"), ["Jo"]);
+  const again = structuredClone(t.days);
+  upgrade(s);
+  assert.deepEqual(t.days, again); // safe to run on every read
 });
