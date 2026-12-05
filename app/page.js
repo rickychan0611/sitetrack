@@ -2082,15 +2082,17 @@ function Overview({ s, act, admin, today }) {
   const [lv, setLv] = useState("");
   const [trade, setTrade] = useState("");
   const [fixed, setFixed] = useState(false);
+  const [who, setWho] = useState("");
   const [limit, setLimit] = useState(60);
   const [pick, setPick] = useState(null);
   const all = siteJobs(s, today);
   const count = (xs, st) => xs.filter((x) => x.state === st).length;
-  const match = (x) => (!state || x.state === state) && (!lv || x.floor === lv) && (!trade || x.category === trade) && (!fixed || x.fixes > 0);
+  const onJob = (x, n) => !!x.t && everyone(x.t).includes(n);
+  const match = (x) => (!state || x.state === state) && (!lv || x.floor === lv) && (!trade || x.category === trade) && (!fixed || x.fixes > 0) && (!who || onJob(x, who));
   const rows = all.filter(match);
   const trades = [...new Set(all.map((x) => x.category))];
   const chip = (label, n, on, onClick, tone = "") => (
-    <button key={label} type="button" className={"ov-chip" + (on ? " on" : "") + (tone ? " " + tone : "")} aria-pressed={on} onClick={onClick}>
+    <button key={label} type="button" className={"ov-chip" + (on ? " on" : "") + (tone ? " t-" + tone : "")} aria-pressed={on} onClick={onClick}>
       <span>{label}</span><b>{n}</b>
     </button>
   );
@@ -2125,23 +2127,26 @@ function Overview({ s, act, admin, today }) {
           </tbody>
         </table>
       </div>
-      <div className="ov-filters">
-        <label className="ov-select">
-          Level
-          <select value={lv} onChange={(e) => setLv(e.target.value)}>
-            <option value="">All levels</option>
-            {floors.map((f) => <option key={f} value={f}>{"Level " + f}</option>)}
-          </select>
-        </label>
-        <label className="ov-select">
-          Trade
-          <select value={trade} onChange={(e) => setTrade(e.target.value)}>
-            <option value="">All trades</option>
-            {trades.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-        </label>
+      {/* Every filter is a tap: level, trade and person, as well as status above. */}
+      <p className="ov-filter-label">Level</p>
+      <div className="ov-chips small" role="group" aria-label="Level">
+        {chip("All levels", all.length, !lv, () => setLv(""))}
+        {floors.map((f) => chip("Lv " + f, all.filter((x) => x.floor === f).length, lv === f, () => setLv(lv === f ? "" : f)))}
       </div>
-      <p className="ov-count">{plural(rows.length, "job")}{state || lv || trade || fixed ? " match" : ""}{!admin ? " · unlock Supervisor controls to change status" : ""}</p>
+      <p className="ov-filter-label">Trade</p>
+      <div className="ov-chips small" role="group" aria-label="Trade">
+        {chip("All trades", all.length, !trade, () => setTrade(""))}
+        {trades.map((c) => chip(c, all.filter((x) => x.category === c).length, trade === c, () => setTrade(trade === c ? "" : c)))}
+      </div>
+      <p className="ov-filter-label">Person</p>
+      <div className="ov-chips small" role="group" aria-label="Person">
+        {chip("Everyone", all.length, !who, () => setWho(""))}
+        {s.staff.map((n) => chip(n, all.filter((x) => onJob(x, n)).length, who === n, () => setWho(who === n ? "" : n)))}
+      </div>
+      {(state || lv || trade || fixed || who) && (
+        <button type="button" className="ov-clear" onClick={() => { setState(""); setLv(""); setTrade(""); setFixed(false); setWho(""); }}>Clear all filters</button>
+      )}
+      <p className="ov-count">{plural(rows.length, "job")}{state || lv || trade || fixed || who ? " match" : ""}{!admin ? " · unlock Supervisor controls to change status" : ""}</p>
       <ul className="ov-list">
         {rows.slice(0, limit).map((x, i) => {
           const who = x.t ? crewOn(x.t, today) : [];
