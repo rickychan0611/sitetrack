@@ -605,3 +605,21 @@ test("a problem on one item, and notes can be edited", async () => {
   apply(s, { op: "noteEdit", id: t.id, index: 0, text: "checked by supervisor" }, "Sam", true, at);
   assert.equal(t.notes[0].text, "checked by supervisor");
 });
+
+test("floor plan has every unit, labelled number + section", async () => {
+  const { unitInfo, planUnits } = await import("../lib/floorplan.mjs");
+  const units = planUnits(6);
+  assert.equal(units.length, 16);
+  assert.ok(units.some((u) => u.label === "615A"));
+  assert.ok(units.every((u) => /^6\d\d[A-D]$/.test(u.label)));
+  assert.deepEqual(unitInfo("615"), { floor: 6, ending: "15", section: "A", label: "615A" });
+  assert.equal(unitInfo("304").label, "304D");
+  assert.equal(unitInfo("617"), null);
+  assert.equal(unitInfo(""), null);
+  // No two units overlap.
+  for (const a of units) for (const b of units) {
+    if (a === b) continue;
+    const apart = a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+    assert.ok(apart, a.label + " overlaps " + b.label);
+  }
+});

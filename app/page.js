@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef, useCallback, memo } from "react";
 import { createPortal } from "react-dom";
 import { trPadded, pickLang } from "../lib/i18n.mjs";
+import { unitInfo, planUnits, PLAN_BOX, PLAN_OTHER, PLAN_COMPASS } from "../lib/floorplan.mjs";
 import {
   apply,
   categories,
@@ -135,8 +136,9 @@ function useOpenJob(id) {
 function JobHead({ t, open, toggle, meta }) {
   const num = t.unit || (t.oneDay || t.common ? "Lv " + t.floor : "Site");
   const letter = t.unit ? section(t.unit) : t.oneDay ? t.section : "";
+  const map = !!unitInfo(t.unit);
   return (
-    <button type="button" className="job-toggle" aria-expanded={open} onClick={toggle}>
+    <button type="button" className={"job-toggle" + (map ? " has-map" : "")} aria-expanded={open} onClick={toggle}>
       <span className="job-chevron" aria-hidden="true">▸</span>
       <span className="job-main">
         <span className="job-name" translate={t.oneDay ? "no" : undefined}>{t.title}</span>
@@ -148,9 +150,84 @@ function JobHead({ t, open, toggle, meta }) {
         <span className="job-meta">{meta}</span>
       </span>
       <span className="job-unit" aria-label={letter ? "Unit " + num + ", section " + letter : num}>
-        {num}{letter && <small>/{letter}</small>}
+        <span className="job-unit-num">{num}{letter && <small>/{letter}</small>}</span>
+        {map && <span className="job-map-space" aria-hidden="true" />}
       </span>
     </button>
+  );
+}
+// Small "Map" button that sits under the unit number (outside the card's toggle button).
+function MapButton({ unit }) {
+  const [open, setOpen] = useState(false);
+  if (!unitInfo(unit)) return null;
+  return (
+    <>
+      <button type="button" className="job-map-btn" aria-label={"Map of unit " + unit} onClick={() => setOpen(true)}>
+        <span><PinIcon />Map</span>
+      </button>
+      {open && createPortal(<MapModal unit={unit} close={() => setOpen(false)} />, document.body)}
+    </>
+  );
+}
+function PinIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+      <path d="M8 1.5a4.5 4.5 0 0 0-4.5 4.5c0 3.2 4.5 8.5 4.5 8.5s4.5-5.3 4.5-8.5A4.5 4.5 0 0 0 8 1.5Zm0 6.2a1.7 1.7 0 1 1 0-3.4 1.7 1.7 0 0 1 0 3.4Z" fill="currentColor" />
+    </svg>
+  );
+}
+// Floor plan of one level with the chosen unit in red. Every unit is labelled number + section, e.g. 615A.
+function FloorPlan({ unit }) {
+  const info = unitInfo(unit);
+  const b = PLAN_BOX;
+  return (
+    <svg className="floor-plan" viewBox={b.x + " " + b.y + " " + b.w + " " + b.h} role="img"
+      aria-label={"Level " + info.floor + " floor plan, unit " + info.label + " in red"}>
+      <rect x={b.x} y={b.y} width={b.w} height={b.h} fill="#fff" />
+      {PLAN_OTHER.map((o, i) => {
+        const [x, y, w, h] = o.box;
+        return (
+          <g key={i}>
+            <rect x={x} y={y} width={w} height={h} fill="#ececec" stroke="#b5b5b5" strokeWidth="1.5" />
+            {o.label && <text x={x + w / 2} y={y + h / 2} className="fp-other">{o.label}</text>}
+          </g>
+        );
+      })}
+      {planUnits(info.floor).map((u) => {
+        const on = u.ending === info.ending;
+        return (
+          <g key={u.unit}>
+            <rect x={u.x} y={u.y} width={u.w} height={u.h} fill={on ? "#e51c00" : "#fafafa"} stroke={on ? "#8e1f0b" : "#616161"} strokeWidth={on ? 3 : 1.5} />
+            <text x={u.x + u.w / 2} y={u.y + u.h / 2} className={"fp-label" + (on ? " on" : "")} translate="no">{u.label}</text>
+          </g>
+        );
+      })}
+      {PLAN_COMPASS.map((c) => <text key={c.label} x={c.x} y={c.y} className="fp-compass" translate="no">{c.label}</text>)}
+    </svg>
+  );
+}
+function MapModal({ unit, close }) {
+  const ref = useRef(null);
+  const info = unitInfo(unit);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  return (
+    <dialog ref={ref} className="assign-modal map-modal"
+      onClose={(e) => { e.stopPropagation(); close(); }} onCancel={(e) => e.stopPropagation()}
+      onClick={(e) => { e.stopPropagation(); if (e.target === ref.current) ref.current.close(); }}>
+      <header>
+        <div>
+          <strong>{"Unit " + info.label}</strong>
+          <small>{"Level " + info.floor + " · Section " + info.section}</small>
+        </div>
+        <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
+      </header>
+      <div className="map-body">
+        <FloorPlan unit={unit} />
+        <p className="map-key"><i aria-hidden="true" /><span>Your unit in red · N, S, E, W = sides of the building</span></p>
+      </div>
+    </dialog>
   );
 }
 const stepCount = (checked) => checked.filter(Boolean).length + " of " + checked.length + " item" + (checked.length === 1 ? "" : "s");
@@ -165,6 +242,7 @@ function PastJob({ item, planned }) {
         <span>{taskRef(t)} · {stepCount(facts.checked)}</span>
         {t.due && <span className="due-chip">Due {shortDay(t.due)}</span>}
       </>} />
+      <MapButton unit={t.unit} />
       {open && <div className="job-body">
       {t.location && <p>{t.location}</p>}
       {t.notes?.length > 0 && <p className="task-note"><LatestNote t={t} /></p>}
@@ -268,6 +346,7 @@ function Job({ t, actor, act }) {
         {t.notes?.length > 0 && <span className="note-chip"><NoteIcon />{t.notes.length}</span>}
         {t.fixes?.length > 0 && !t.rework && <span className="fixed-chip">Fixed ×{t.fixes.length}</span>}
       </>} />
+      <MapButton unit={t.unit} />
       {(() => {
         // Shown without tapping: a fix to do, and the supervisor's notes for today.
         const supToday = (t.notes || []).filter((n) => n.sup && n.on === today);
