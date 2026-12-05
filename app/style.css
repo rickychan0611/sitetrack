@@ -786,3 +786,24 @@ main:has(.field-bar) .content .day-assign-done { font-size: 12px; font-weight: 5
 .status-choices { display: grid; gap: 4px }
 .status-choices .assign-person .ss-state { margin: 0 }
 main:has(.field-bar) .content .job-card .job-body > .job-status-btn { margin: 0 0 12px }
+
+/* ===== Supervisor table: Assign + Status on every row ===== */
+.row-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 8px; vertical-align: middle }
+main:has(.field-bar) .content .row-actions .ss-assign { margin: 0 }
+/* Supervisor tick box on each item */
+.site-status .ss-items li:has(.ss-tick) { grid-template-columns: 28px minmax(0, 1fr) auto; column-gap: 8px; padding: 6px 0 }
+.site-status .ss-items li:has(.ss-tick) > .ss-tick { grid-column: 1; grid-row: 1 / span 2; align-self: center }
+.site-status .ss-items li:has(.ss-tick) > .ss-item-label { grid-column: 2; grid-row: 1; min-width: 0 }
+.site-status .ss-items li:has(.ss-tick) > .ss-item-state { grid-column: 3; grid-row: 1 }
+.site-status .ss-items li:has(.ss-tick) > .ss-item-who { grid-column: 2 / -1; grid-row: 2 }
+main:has(.field-bar) .content .ss-tick { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; min-height: 24px; margin: 0; padding: 0; font-size: 14px; font-weight: 800; line-height: 1; color: #fff; background: #fff; border: 2px solid #b5b5b5; border-radius: 6px; box-shadow: none; cursor: pointer }
+main:has(.field-bar) .content .ss-tick.on { background: #0c7a43; border-color: #0c7a43 }
+.ss-tick.off { display: inline-block; width: 24px; height: 24px; border: 2px dashed #e3e3e3; border-radius: 6px }
+/* "All" box on job checklists */
+main:has(.field-bar) .content .steps .step-all { border-bottom: 1px solid #ebebeb; padding-bottom: 6px; margin-bottom: 2px }
+main:has(.field-bar) .content .steps .step-all .step-label { font-weight: 700 }
+main:has(.field-bar) .content .steps .box.box-some { background: #303030; border-color: #303030; color: #fff }
+.assign-modal header { display: flex; align-items: flex-start; gap: 12px; flex-wrap: nowrap }
+.assign-modal header > div { flex: 1; min-width: 0 }
+.assign-modal header > div small { display: block; overflow-wrap: anywhere }
+.assign-modal header > button { flex: none }

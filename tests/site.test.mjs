@@ -88,7 +88,7 @@ test("all supervisor statuses preserve steps, blockers and crew until automatic 
     assert.equal(s.events.length, count);
     assert.equal(status(task), state);
     assert.equal(report(s).includes("- Entry casing"), state === "Completed");
-    assert.equal(carried(task, "2099-01-01"), state !== "Completed");
+    assert.equal(carried(task, "2099-01-01"), false); // nothing carries over
   }
   apply(s, { op: "supervisorStatus", id: task.id, state: null }, "Alex", true);
   assert.deepEqual(task, original);
@@ -172,8 +172,10 @@ test("a person's day view shows that day's assignments and their completed steps
   const d1 = workOn(s, "Alex", "2030-06-01").find((x) => x.task === t);
   assert.deepEqual(d1.ticked, [0]);
   assert.equal(d1.facts.state, "In progress");
+  // Not carried to day 2; it shows only because Alex ticked an item that day.
   const d2 = workOn(s, "Alex", "2030-06-02").find((x) => x.task === t);
-  assert.ok(d2.carried);
+  assert.equal(d2.assigned, false);
+  assert.equal(d2.carried, false);
   assert.deepEqual(d2.ticked, [1]);
   assert.equal(d2.facts.state, "Completed");
   assert.equal(workOn(s, "Alex", "2030-06-03").some((x) => x.task === t), false);
@@ -244,7 +246,7 @@ test("new categories: unit work by type, metal doors per floor, Hardware renamed
   assert.ok(s.schedules["5//Metal doors"]);
   assert.throws(() => apply(s, { op: "schedule", floor: "5", section: "A", category: "Metal doors", start: "2030-10-02", end: "2030-10-03" }, "Alex", true, at), /Invalid scope/);
   // Units without pocket doors get no pocket-door task.
-  apply(s, { op: "assignCategory", floor: "6", section: "A", category: "Pocket doors", add: ["Sam"] }, "Alex", true, at);
+  assert.throws(() => apply(s, { op: "assignCategory", floor: "6", section: "A", category: "Pocket doors", add: ["Sam"] }, "Alex", true, at), /Nothing to assign/);
   assert.equal(s.tasks.filter((t) => t.category === "Pocket doors").length, 0);
   // Old "Hardware" data is renamed to "Door hardware".
   const old = { tasks: [{ category: "Hardware" }], schedules: { "6/A/Hardware": { start: "a", end: "b" } }, drafts: [] };
@@ -270,4 +272,42 @@ test("den glass door is its own category", async () => {
   assert.deepEqual(unitSteps("605", "Den glass door"), ["Den glass door"]); // E1 has a den
   assert.deepEqual(unitSteps("606", "Den glass door"), []);
   assert.ok(!unitSteps("605", "Door installation").includes("Den glass door"));
+});
+
+test("supervisor assigns and sets status for a whole level, section, category or unit", async () => {
+  const { scopeSlots } = await import("../lib/site.mjs");
+  const s = seed(true, "UTC", false);
+  s.tasks = [];
+  const at = new Date("2031-01-05T18:00Z");
+  const sup = (a) => apply(s, a, "Alex", true, at);
+  // Whole level 4: every unit category plus the level's metal doors.
+  sup({ op: "assignScope", floor: "4", add: ["Jo"], when: "2031-01-06" });
+  const lv4 = s.tasks.filter((t) => (t.unit || "").startsWith("4") || (t.common && t.floor === "4"));
+  assert.equal(lv4.length, scopeSlots(s, { floor: "4" }).length);
+  assert.ok(lv4.every((t) => t.crew.includes("Jo") && t.when === "2031-01-06"));
+  assert.ok(lv4.some((t) => t.common && t.category === "Metal door closer"));
+  // Remove Jo from one section only.
+  sup({ op: "assignScope", floor: "4", section: "B", remove: ["Jo"] });
+  assert.ok(s.tasks.filter((t) => ["09", "10", "11", "16"].includes((t.unit || "").slice(-2)) && t.unit.startsWith("4")).every((t) => !t.crew.includes("Jo")));
+  // One unit's category.
+  sup({ op: "statusScope", floor: "4", section: "A", category: "Baseboard", unit: "412", state: "Completed" });
+  assert.equal(status(s.tasks.find((t) => t.unit === "412" && t.category === "Baseboard")), "Completed");
+  // A whole section back to automatic.
+  sup({ op: "statusScope", floor: "4", section: "A", state: "Blocked", reason: "No power" });
+  assert.ok(s.tasks.filter((t) => ["412", "413", "414", "415"].includes(t.unit)).every((t) => status(t) === "Blocked"));
+  sup({ op: "statusScope", floor: "4", section: "A", state: null });
+  assert.ok(s.tasks.filter((t) => ["412", "413", "414", "415"].includes(t.unit)).every((t) => !t.statusOverride));
+  assert.throws(() => apply(s, { op: "statusScope", floor: "4", state: "Completed" }, "Jo", false, at), /Supervisor/);
+  assert.throws(() => sup({ op: "statusScope", floor: "4", section: "A", category: "Metal doors", state: "Completed" }), /no section/);
+  // Worker ticks a whole checklist, then clears it.
+  const t = s.tasks.find((x) => x.unit === "409" && x.category === "Door casing");
+  t.crew = ["Sam"];
+  apply(s, { op: "allSteps", id: t.id, done: true }, "Sam", false, at);
+  assert.ok(t.steps.every((x) => x.done));
+  apply(s, { op: "allSteps", id: t.id, done: false }, "Sam", false, at);
+  assert.ok(t.steps.every((x) => !x.done));
+  assert.throws(() => apply(s, { op: "allSteps", id: t.id, done: true }, "Jo", false, at), /Join this job/);
+  // Supervisor can tick one item without being on the crew.
+  apply(s, { op: "step", id: t.id, index: 0, done: true }, "Alex", true, at);
+  assert.equal(t.steps[0].done, true);
 });
