@@ -831,3 +831,77 @@ main:has(.field-bar) .content .agent-note { margin: 0 0 12px; padding: 12px 16px
 .confirm-modal footer .danger-solid { color: #fff; background: #c70a24; box-shadow: none }
 dialog.assign-modal.confirm-modal footer button.danger-solid { color: #fff; background: #c70a24; box-shadow: none }
 dialog.assign-modal.confirm-modal footer button.danger-solid:hover { background: #a3071c }
+
+/* ===== Dev plan Dec 5: menus, notes, due dates, labels ===== */
+/* ⋮ menu button and action sheet */
+main:has(.field-bar) .content .menu-btn, .menu-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; min-height: 32px; margin: 0 0 0 auto; padding: 0; font-size: 20px; font-weight: 700; line-height: 1; color: #303030; background: #fff; border: 0; border-radius: 8px; box-shadow: 0 0 0 1px #e3e3e3 inset; cursor: pointer; flex: none }
+.menu-btn:hover { background: #f1f1f1 }
+.menu-sheet { width: min(360px, calc(100vw - 32px)) }
+.menu-sheet .menu-items { display: grid; gap: 8px; padding: 12px 16px 16px }
+.menu-sheet .menu-items button { min-height: 44px; margin: 0; padding: 0 16px; text-align: left; font: inherit; font-size: 15px; font-weight: 550; color: #303030; background: #fff; border: 0; border-radius: 10px; box-shadow: 0 0 0 1px #e3e3e3 inset; cursor: pointer }
+.menu-sheet .menu-items button:hover { background: #f7f7f7 }
+.menu-sheet .menu-items button.danger { color: #c70a24; box-shadow: 0 0 0 1px #f1c6c2 inset }
+.confirm-modal .confirm-body p { white-space: pre-line }
+dialog.assign-modal.confirm-modal footer button.solid { color: #fff; background: #303030; box-shadow: none }
+/* IDs, due dates, notes, blocker reasons */
+.ref { margin-left: 6px; padding: 1px 6px; font-size: 11px; font-weight: 600; color: #616161; background: #f1f1f1; border-radius: 6px; letter-spacing: 0; white-space: nowrap }
+.due-chip { display: inline-block; padding: 1px 8px; font-size: 12px; font-weight: 600; color: #8a6100; background: #fff1d6; border-radius: 8px; white-space: nowrap }
+.due-chip.late { color: #8e1f0b; background: #fee9e8 }
+.task-note { margin: 4px 0 0; font-size: 12px; line-height: 18px; color: #616161; overflow-wrap: anywhere }
+.job-facts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px }
+.job-facts p { flex-basis: 100%; margin: 0 }
+.job-blocked { font-size: 12px; line-height: 18px; color: #8e1f0b; font-weight: 600; overflow-wrap: anywhere }
+.ss-unit-who { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; margin-top: 2px }
+.ss-unit-who .ss-none { color: #8a8a8a }
+/* My jobs: item types under the title */
+.job-items { font-size: 12px; line-height: 16px; color: #616161; overflow-wrap: anywhere }
+/* Form helpers */
+.field-count { display: block; margin-top: 4px; text-align: right; font-size: 12px; color: #8a8a8a }
+.field-count.over { color: #c70a24; font-weight: 600 }
+.assign-error { margin: 4px 0 0; font-size: 13px; line-height: 18px; color: #c70a24; font-weight: 550 }
+.assign-needs { margin: 12px 0 0; padding: 8px 12px; font-size: 13px; color: #8a6100; background: #fff8e6; border-radius: 8px }
+main:has(.field-bar) .content .link-btn, .link-btn { min-height: 0; margin: 4px 0 0; padding: 0; font: inherit; font-size: 13px; color: #005bd3; background: none; border: 0; box-shadow: none; cursor: pointer }
+.assign-modal textarea { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 12px; font: inherit; font-size: 16px; border: 1px solid #8a8a8a; border-radius: 8px; resize: vertical }
+/* Supervisor: find + expand/collapse */
+.table-tools { display: grid; gap: 8px; margin: 0 0 12px }
+main:has(.field-bar) .content .table-tools input { width: 100%; margin: 0; font-size: 16px }
+.table-tools-buttons { display: flex; flex-wrap: wrap; gap: 8px }
+main:has(.field-bar) .content .table-tools-buttons button { margin: 0; min-height: 36px; padding: 0 12px; font-size: 13px }
+/* Labels */
+main:has(.field-bar) .content > p.sched-head { margin: 0 0 4px; font-weight: 650; color: #303030 }
+main:has(.field-bar) .content > p.sched-line { margin: 0 0 4px }
+.sub-head { margin: 12px 0 4px; font-size: 12px; font-weight: 600; color: #616161; text-transform: uppercase; letter-spacing: .03em }
+.ss-oneday-row .menu-btn { margin-left: 4px }
+
+/* Notes icon + pop-up, fix-up callouts */
+main:has(.field-bar) .content .note-btn, .note-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 32px; height: 32px; min-height: 32px; margin: 0 0 0 auto; padding: 0 6px; font: inherit; font-size: 12px; font-weight: 650; color: #616161; background: #fff; border: 0; border-radius: 8px; box-shadow: 0 0 0 1px #e3e3e3 inset; cursor: pointer; flex: none }
+.note-btn.has { color: #005bd3; box-shadow: 0 0 0 1px #c6e2ff inset; background: #f1f8ff }
+main:has(.field-bar) .content .note-btn.wide { margin: 0; min-height: 40px; padding: 0 12px; font-size: 14px }
+.note-btn + .menu-btn { margin-left: 6px }
+.note-count { font-size: 12px }
+.notes-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px }
+.notes-list li { padding: 8px 12px; background: #f7f7f7; border-radius: 8px }
+.notes-list p { margin: 0 0 4px; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; white-space: pre-line }
+.notes-list small { font-size: 12px; color: #616161 }
+.notes-list .danger-link { margin: 0 0 0 8px; font-size: 12px; color: #c70a24 }
+.latest-note { display: inline; overflow-wrap: anywhere }
+.latest-note svg { width: 13px; height: 13px; vertical-align: -2px; color: #005bd3 }
+.latest-note b { font-weight: 650 }
+.job-fix { margin: 4px 0 0; padding: 4px 8px; font-size: 12px; line-height: 18px; font-weight: 600; color: #8a6100; background: #fff1d6; border-radius: 6px; overflow-wrap: anywhere }
+.job-callouts { display: grid; gap: 4px; padding: 0 16px 12px 44px }
+.job-callouts p { margin: 0 }
+.job-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px }
+main:has(.field-bar) .content .job-tools .fix-done { margin: 0; min-height: 40px }
+/* Supervisor's notes for today, shown straight on the worker's card */
+.sup-note { display: flex; gap: 6px; align-items: flex-start; margin: 0; padding: 6px 10px; font-size: 13px; line-height: 18px; color: #303030; background: #f1f8ff; border-radius: 8px; overflow-wrap: anywhere }
+.sup-note svg { flex: none; width: 14px; height: 14px; margin-top: 2px; color: #005bd3 }
+.sup-note b { font-weight: 650 }
+.note-chip { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; color: #005bd3 }
+.note-chip svg { width: 13px; height: 13px }
+.guide-toc { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 0 0 20px }
+.guide-toc a { padding: 4px 10px; font-size: 13px; color: #005bd3; background: #f1f8ff; border-radius: 8px; text-decoration: none }
+.rules-page, .rules-page li, .rules-page p { font-weight: 400 } .rules-page h1, .rules-page h2 { font-weight: 700 }
+
+/* Language button in the top bar */
+main:has(.field-bar) .field-bar .lang-btn, .lang-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; margin: 0 0 0 8px; padding: 0 10px; font: inherit; font-size: 13px; font-weight: 650; color: #303030; background: #fff; border: 0; border-radius: 18px; box-shadow: 0 0 0 1px #e3e3e3 inset; cursor: pointer; flex: none }
+.lang-btn svg { color: #616161 }
