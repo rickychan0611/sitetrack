@@ -286,24 +286,6 @@ function Job({ t, actor, act }) {
           </div>
         );
       })()}
-      {mine && !t.block && (() => {
-        // One tap finishes the whole job, without ticking items one by one.
-        // Undo puts back exactly what was ticked before.
-        const allDone = t.steps.every((x) => x.done);
-        if (t.rework) return (
-          <div className="job-quick">
-            <button type="button" className="quick-done" onClick={() => act({ op: "fixDone", id: t.id })}>✓ Fix done</button>
-          </div>
-        );
-        return (
-          <div className="job-quick">
-            {allDone
-              ? <><span className="quick-finished">✓ All done</span><button type="button" className="link-btn"
-                  onClick={() => { act(undoTicks ? { op: "setSteps", id: t.id, done: undoTicks } : { op: "allSteps", id: t.id, done: false }); setUndoTicks(null); }}>Undo</button></>
-              : <button type="button" className="quick-done" onClick={() => { setUndoTicks(t.steps.map((x) => x.done)); act({ op: "allSteps", id: t.id, done: true }); }}>✓ Done</button>}
-          </div>
-        );
-      })()}
       {open && <div className="job-body">
       {t.location && <p>{t.location}</p>}
       <div className="job-tools">
@@ -322,6 +304,24 @@ function Job({ t, actor, act }) {
         <p role="status">Blocked · {t.statusOverride?.reason || "No reason recorded"}</p>
       )}
       <FileLink name={t.photo} />
+      {mine && !t.block && (() => {
+        // Inside the open card (so people see the items first): one tap finishes the whole job.
+        // Undo puts back exactly what was ticked before.
+        const allDone = t.steps.every((x) => x.done);
+        if (t.rework) return (
+          <div className="job-quick">
+            <button type="button" className="quick-done" onClick={() => act({ op: "fixDone", id: t.id })}>✓ Fix done</button>
+          </div>
+        );
+        return (
+          <div className="job-quick">
+            {allDone
+              ? <><span className="quick-finished">✓ Completed</span><button type="button" className="link-btn"
+                  onClick={() => { act(undoTicks ? { op: "setSteps", id: t.id, done: undoTicks } : { op: "allSteps", id: t.id, done: false }); setUndoTicks(null); }}>Undo</button></>
+              : <button type="button" className="quick-done" onClick={() => { setUndoTicks(t.steps.map((x) => x.done)); act({ op: "allSteps", id: t.id, done: true }); }}>✓ All done</button>}
+          </div>
+        );
+      })()}
       <div className="steps">
         {t.steps.map((x, i) => (
           <div key={i} className="step">

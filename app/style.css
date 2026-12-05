@@ -1002,10 +1002,10 @@ main:has(.field-bar) .content .ov-side .ov-items-btn { margin-left: auto }
 main:has(.field-bar) .content .ov-side .ov-items-btn + .ss-assign { margin-left: 0 }
 .jobs-sheet-items { font-size: 12px; color: #616161 }
 /* One-tap Done on every job card (no need to tick each item) */
-.job-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 0 16px 12px 44px }
+.job-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px }
 main:has(.field-bar) .content .quick-done, .quick-done { flex: 1 1 auto; min-height: 48px; margin: 0; padding: 0 16px; font: inherit; font-size: 16px; font-weight: 750; color: #fff; background: #0c7a43; border: 0; border-radius: 12px; cursor: pointer }
 main:has(.field-bar) .content .quick-done:hover { background: #0a6638 }
 .quick-finished { font-size: 15px; font-weight: 700; color: #0c7a43 }
 main:has(.field-bar) .content .job-quick .link-btn { margin: 0 }
-@media (max-width: 360px) { .job-quick { padding-left: 16px } }
+
 main:has(.field-bar) .content .job-card .quick-done:hover, main:has(.field-bar) .content .job-card .quick-done:focus, main:has(.field-bar) .content .job-card .quick-done:active { color: #fff; background: #0a6638; box-shadow: none }
