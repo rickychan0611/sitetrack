@@ -829,6 +829,39 @@ function DatesModal({ d, act, close }) {
     </dialog>
   );
 }
+// In-app "Are you sure?" pop-up. Used for every delete instead of the browser's
+// confirm(), which some phones and in-app browsers block without showing anything.
+function ConfirmModal({ title, message, yes = "Remove", onYes, close }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  return (
+    // stopPropagation: React passes a nested dialog's close/cancel up to the pop-up behind it.
+    <dialog ref={ref} className="assign-modal confirm-modal"
+      onClose={(e) => { e.stopPropagation(); close(); }} onCancel={(e) => e.stopPropagation()}
+      onClick={(e) => { e.stopPropagation(); if (e.target === ref.current) ref.current.close(); }}>
+      <div className="confirm-body" role="alertdialog" aria-label={title}>
+        <strong>{title}</strong>
+        <p>{message}</p>
+      </div>
+      <footer>
+        <button type="button" onClick={() => ref.current.close()}>Cancel</button>
+        <button type="button" className="danger-solid" autoFocus onClick={() => { ref.current.close(); onYes(); }}>{yes}</button>
+      </footer>
+    </dialog>
+  );
+}
+// A delete button that asks first.
+function ConfirmButton({ className = "danger", label = "Remove", title, message, yes, onYes }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className={className} onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(true); }}>{label}</button>
+      {open && <ConfirmModal title={title} message={message} yes={yes} onYes={onYes} close={() => setOpen(false)} />}
+    </>
+  );
+}
 // Name of a supervisor-table row.
 const scopeLabel = (sc) =>
   sc.unit ? "Unit " + sc.unit + (sc.category ? " · " + sc.category : "")
@@ -1036,11 +1069,10 @@ function OneDayModal({ d, staff, act, close }) {
         </div>
         <footer>
           {d.id && (
-            <button type="button" className="danger footer-left" onClick={() => {
-              if (!confirm("Remove “" + d.title + "” on " + shortDay(d.when) + "? It will be taken off everyone's list and history.")) return;
-              ref.current.close();
-              act({ op: "oneDayRemove", id: d.id });
-            }}>Remove task</button>
+            <ConfirmButton className="danger footer-left" label="Remove task" yes="Remove task"
+              title={"Remove “" + d.title + "”?"}
+              message={"On " + shortDay(d.when) + ". It will be taken off everyone's list and that day's history. This can't be undone."}
+              onYes={() => { ref.current.close(); act({ op: "oneDayRemove", id: d.id }); }} />
           )}
           <button type="button" onClick={() => ref.current.close()}>Cancel</button>
           <button className="solid" disabled={!ready}>Save</button>
@@ -1370,7 +1402,8 @@ function UpkeepCard({ s, on, actor, admin, act }) {
             <span>{n.text}</span>
             <small>{n.by}</small>
             {(admin || n.by === actor) && (
-              <button type="button" className="danger" onClick={() => act({ op: "upkeepNoteRemove", on, index: i })}>Remove</button>
+              <ConfirmButton title="Remove this note?" message={"“" + n.text + "” will be taken off the " + formatSiteDay(on) + " log."}
+                onYes={() => act({ op: "upkeepNoteRemove", on, index: i })} />
             )}
           </li>
         ))}
@@ -1506,15 +1539,9 @@ function StaffRow({ name, jobs, me, act }) {
               Save
             </button>
           )}
-          <button
-            className="danger"
-            onClick={() => {
-              if (confirm("Remove " + name + "? They will be taken off " + jobs + " jobs."))
-                act({ op: "staffRemove", name });
-            }}
-          >
-            Remove
-          </button>
+          <ConfirmButton title={"Remove " + name + "?"} yes={"Remove " + name}
+            message={"They will be taken off " + jobs + " job" + (jobs === 1 ? "" : "s") + " and can no longer sign in."}
+            onYes={() => act({ op: "staffRemove", name })} />
         </>
       )}
     </li>
