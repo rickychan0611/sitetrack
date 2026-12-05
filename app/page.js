@@ -39,6 +39,7 @@ import {
   workOn,
   upkeepOf,
   siteJobs,
+  itemProblems,
   assignedOn,
 } from "../lib/site.mjs";
 const tabs = ["Today", "Overview", "Board", "Materials", "Dispatch", "Report", "Supervisor"];
@@ -312,6 +313,7 @@ function Job({ t, actor, act }) {
         if (t.rework) return (
           <div className="job-quick">
             <button type="button" className="quick-done" onClick={() => act({ op: "fixDone", id: t.id })}>✓ Fix done</button>
+            <CantDo t={t} act={act} />
           </div>
         );
         return (
@@ -326,6 +328,7 @@ function Job({ t, actor, act }) {
                   setCheer(true);
                   setTimeout(() => setCheer(false), 1600);
                 }}>✓ All done</button>}
+            {!allDone && <CantDo t={t} act={act} />}
             {cheer && typeof document !== "undefined" && createPortal(
               <div className="cheer" role="status"><span className="cheer-tick">✓</span><b>Nice work!</b><small>{t.title} done</small></div>, document.body)}
           </div>
@@ -333,7 +336,7 @@ function Job({ t, actor, act }) {
       })()}
       <div className="steps">
         {t.steps.map((x, i) => (
-          <div key={i} className="step">
+          <div key={i} className={"step" + (x.problem ? " has-problem" : "")}>
             <button
               className="step-check"
               disabled={!mine || (status(t) === "Blocked" && !x.done)}
@@ -345,6 +348,15 @@ function Job({ t, actor, act }) {
               <span className="box" aria-hidden="true">{x.done ? "✓" : ""}</span>
               <span className="step-label">{x.label}</span>
             </button>
+            {mine && !x.done && !x.problem && !t.block && <CantDo t={t} act={act} index={i} label="Problem" className="problem-link" />}
+            {x.problem && (
+              <div className="step-problem">
+                <span><b>Problem:</b> {x.problem.note}</span>
+                <small>{[x.problem.by, shortDay(x.problem.on)].join(" · ")}</small>
+                {x.problem.photo && <NoteFile file={{ path: x.problem.photo, name: "Photo" }} small />}
+                {mine && <button type="button" className="link-btn" onClick={() => act({ op: "itemClear", id: t.id, index: i })}>Clear</button>}
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -355,7 +367,7 @@ function Job({ t, actor, act }) {
       )}
       {mine && (t.block
         ? <button type="button" className="cant-clear" onClick={() => act({ op: "resolve", id: t.id })}>Can do it now</button>
-        : <CantDo t={t} act={act} />)}
+        : null)}
       </div>}
     </article>
   );
@@ -363,16 +375,18 @@ function Job({ t, actor, act }) {
 // "Can't do": the worker says why the job can't go ahead. The job turns Blocked
 // and shows in red for the supervisor until someone taps "Can do it now".
 const CANT_REASONS = ["Waiting for material", "Area not ready", "Other trade not finished", "Damaged or wrong item"];
-function CantDo({ t, act }) {
+// "Can't do all" (whole job) or "Problem" (one item, with index): same pop-up.
+function CantDo({ t, act, index, label = "Can't do all", className = "cant-link" }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="cant-btn" onClick={() => setOpen(true)}>Can't do</button>
-      {open && createPortal(<CantDoModal t={t} act={act} close={() => setOpen(false)} />, document.body)}
+      <button type="button" className={className} onClick={(e) => { e.stopPropagation(); setOpen(true); }}>{label}</button>
+      {open && createPortal(<CantDoModal t={t} act={act} index={index} close={() => setOpen(false)} />, document.body)}
     </>
   );
 }
-function CantDoModal({ t, act, close }) {
+function CantDoModal({ t, act, close, index }) {
+  const item = index === undefined ? null : t.steps[index];
   const ref = useRef(null);
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
@@ -393,14 +407,17 @@ function CantDoModal({ t, act, close }) {
         try {
           const photo = file ? await upload(await shrink(file), "photo") : "";
           ref.current.close();
-          act({ op: "block", id: t.id, note: text, photo });
+          act(item ? { op: "itemProblem", id: t.id, index, note: text, photo } : { op: "block", id: t.id, note: text, photo });
         } catch (x) {
           setErr(x.message);
           setBusy(false);
         }
       }}>
         <header>
-          <div><strong>Can't do · {t.title}</strong><small>{t.unit ? "Unit " + t.unit : t.location || ""} · {taskRef(t)}</small></div>
+          <div>
+            <strong>{item ? "Problem · " + item.label : "Can't do · " + t.title}</strong>
+            <small>{t.unit ? "Unit " + t.unit + " · " : ""}{item ? t.title + " · " : ""}{taskRef(t)}</small>
+          </div>
           <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
         </header>
         <div className="assign-body">
@@ -417,7 +434,7 @@ function CantDoModal({ t, act, close }) {
           </label>
           <FilePick file={file} setFile={setFile} images />
           {err && <p className="assign-error">{err}</p>}
-          <p className="assign-note">The job stops and shows in red for the supervisor until it can go ahead.</p>
+          <p className="assign-note">{item ? "Only this item is marked. The rest of the job can go ahead. The supervisor sees it in red." : "The job stops and shows in red for the supervisor until it can go ahead."}</p>
         </div>
         <footer>
           <button type="button" onClick={() => ref.current.close()}>Cancel</button>
@@ -453,12 +470,15 @@ function JobFacts({ t, today, act }) {
   if (!t) return null;
   const reason = status(t) === "Blocked" && (t.block?.note || t.statusOverride?.reason);
   const rejected = t.steps.filter((x) => x.rejectedBy?.length);
-  if (!t.due && !t.notes?.length && !reason && !t.rework && !rejected.length && !t.fixes?.length) return null;
+  if (!t.due && !t.notes?.length && !reason && !t.rework && !rejected.length && !t.fixes?.length && !itemProblems(t).length) return null;
   return (
     <div className="job-facts">
       {reason && <p className="job-blocked">{t.block ? "Can't do" : "Blocked"}: {reason}{t.block?.by ? " (" + t.block.by + (t.block.on ? ", " + shortDay(t.block.on) : "") + ")" : ""}</p>}
       {reason && t.block && act && <button type="button" className="ss-assign cant-clear-sm" onClick={(e) => { e.preventDefault(); e.stopPropagation(); act({ op: "resolve", id: t.id }); }}>Clear</button>}
       {reason && t.block?.photo && <NoteFile file={{ path: t.block.photo, name: "Blocker photo" }} small />}
+      {itemProblems(t).map((pr) => (
+        <p key={pr.index} className="job-blocked">Problem · {pr.label}: {pr.note} ({pr.by}, {shortDay(pr.on)})</p>
+      ))}
       {rejected.length > 0 && (
         <p className="job-rejected">Rejected: {rejected.map((x) => x.label + " (" + x.rejectedBy.join(", ") + ")").join("; ")}</p>
       )}
@@ -841,6 +861,7 @@ function UnitDetail({ s, u, f, c, jobs, onPick, act }) {
               <span key={n} className="ss-person"><i style={{ background: dot(n) }} />{n}</span>
             )) : <span className="ss-none">—</span>)}
             {r.step?.rejectedBy?.length > 0 && <span className="reject-tag">Rejected · {r.step.rejectedBy.join(", ")}</span>}
+            {r.step?.problem && <span className="reject-tag">Problem · {r.step.problem.by}</span>}
           </span>
         </li>
       ))}
@@ -1200,6 +1221,8 @@ function NotesModal({ t, scope, act, actor, admin, title, close }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [removing, setRemoving] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [draft, setDraft] = useState("");
   useEffect(() => {
     ref.current?.showModal();
   }, []);
@@ -1208,7 +1231,7 @@ function NotesModal({ t, scope, act, actor, admin, title, close }) {
     <dialog ref={ref} className="assign-modal" onClose={(e) => { e.stopPropagation(); close(); }}
       onClick={(e) => { e.stopPropagation(); if (e.target === ref.current) ref.current.close(); }}>
       {removing !== null && (
-        <ConfirmModal title="Remove this note?" message={"“" + notes[removing]?.text + "” will be deleted. This can't be undone."}
+        <ConfirmModal title="Delete this note?" yes="Delete" message={"“" + (notes[removing]?.text || notes[removing]?.file?.name || "") + "” will be deleted. This can't be undone."}
           onYes={() => act({ op: "noteRemove", id: t.id, index: removing })} close={() => setRemoving(null)} />
       )}
       <form method="dialog" onSubmit={async (e) => {
@@ -1240,11 +1263,25 @@ function NotesModal({ t, scope, act, actor, admin, title, close }) {
             <ul className="notes-list">
               {notes.map((n, i) => (
                 <li key={i}>
-                  {n.text && <p translate="no">{n.text}</p>}
+                  {editing === i ? (
+                    <div className="note-edit">
+                      <textarea rows={3} maxLength={300} value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Edit note" />
+                      <div className="note-edit-actions">
+                        <button type="button" onClick={() => setEditing(null)}>Cancel</button>
+                        <button type="button" className="solid" disabled={!draft.trim() && !n.file}
+                          onClick={async () => { if (await act({ op: "noteEdit", id: t.id, index: i, text: draft })) setEditing(null); }}>Save</button>
+                      </div>
+                    </div>
+                  ) : n.text && <p translate="no">{n.text}</p>}
                   <NoteFile file={n.file} />
                   <div className="note-meta">
-                    <small>{n.by} · {shortDay(n.on)}</small>
-                    {(admin || n.by === actor) && <button type="button" className="link-btn danger-link" onClick={() => setRemoving(i)}>Remove</button>}
+                    <small>{n.by} · {shortDay(n.on)}{n.edited ? " · edited" : ""}</small>
+                    {(admin || n.by === actor) && editing !== i && (
+                      <>
+                        <button type="button" className="link-btn" onClick={() => { setEditing(i); setDraft(n.text || ""); }}>Edit</button>
+                        <button type="button" className="link-btn danger-link" onClick={() => setRemoving(i)}>Delete</button>
+                      </>
+                    )}
                   </div>
                 </li>
               ))}
@@ -2014,7 +2051,7 @@ function ItemsSheet({ task, staff, act, close }) {
               <button type="button" className={"items-row" + (x.done ? " on" : "")} aria-pressed={x.done}
                 onClick={() => act({ op: "step", id: t.id, index: i, done: !x.done })}>
                 <span className="box" aria-hidden="true">{x.done ? "✓" : ""}</span>
-                <span>{x.label}</span>
+                <span>{x.label}{x.problem && <small className="items-problem"> · Problem: {x.problem.note} ({x.problem.by})</small>}</span>
               </button>
             </li>
           ))}

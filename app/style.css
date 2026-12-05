@@ -1024,3 +1024,24 @@ main:has(.field-bar) .content .job-card .quick-done:hover, main:has(.field-bar) 
 @keyframes cheer-pop { 0% { opacity: 0; transform: translate(-50%, 20px) scale(.9) } 12% { opacity: 1; transform: translate(-50%, 0) scale(1.03) } 20% { transform: translate(-50%, 0) scale(1) } 80% { opacity: 1 } 100% { opacity: 0; transform: translate(-50%, 10px) } }
 @keyframes cheer-tick { 0% { transform: scale(.3) } 70% { transform: scale(1.2) } 100% { transform: scale(1) } }
 @media (prefers-reduced-motion: reduce) { .cheer, .cheer-tick { animation: none } }
+
+/* Can't do all: underlined link on the right of the All done row */
+main:has(.field-bar) .content .cant-link, .cant-link { flex: none; min-height: 44px; margin: 0 0 0 auto; padding: 0 4px; font: inherit; font-size: 14px; font-weight: 600; color: #c70a24; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; box-shadow: none; cursor: pointer }
+/* "Problem" link on each item, and a problem shown under the item */
+main:has(.field-bar) .content .steps .step { flex-wrap: wrap }
+main:has(.field-bar) .content .steps .step-check { padding-right: 84px }
+main:has(.field-bar) .content .problem-link, .problem-link { position: absolute; right: 10px; top: 22px; transform: translateY(-50%); min-height: 32px; margin: 0; padding: 0 4px; font: inherit; font-size: 12px; font-weight: 600; color: #c70a24; text-decoration: underline; text-underline-offset: 2px; background: none; border: 0; box-shadow: none; cursor: pointer }
+main:has(.field-bar) .content .steps .step.has-problem .step-check { background: #fff4f4; box-shadow: 0 0 0 2px #e0565b inset }
+.step-problem { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 4px 0 2px; padding: 6px 10px; font-size: 13px; line-height: 18px; color: #8e1f0b; background: #fee9e8; border-radius: 8px; overflow-wrap: anywhere }
+.step-problem small { font-size: 12px; opacity: .8 }
+main:has(.field-bar) .content .step-problem .link-btn { margin: 0 0 0 auto; color: #303030 }
+.items-problem { color: #c70a24; font-weight: 600 }
+/* Notes: edit in place */
+.note-edit { display: grid; gap: 8px }
+.note-edit textarea { width: 100%; box-sizing: border-box; padding: 8px 12px; font: inherit; font-size: 16px; border: 1px solid #8a8a8a; border-radius: 8px }
+.note-edit-actions { display: flex; justify-content: flex-end; gap: 8px }
+main:has(.field-bar) .content .note-edit-actions button, .note-edit-actions button { margin: 0; min-height: 36px; padding: 0 12px }
+.note-meta .link-btn { margin: 0 }
+main:has(.field-bar) .content .steps .step .problem-link { position: absolute; left: auto; right: 10px; top: 22px; width: auto; min-height: 32px; height: auto; margin: 0; padding: 0 4px; display: inline-flex; align-items: center; background: none; box-shadow: none; border: 0; color: #c70a24; font-size: 12px; font-weight: 600; text-decoration: underline }
+main:has(.field-bar) .content .steps .step .problem-link:hover { background: none; color: #8e1f0b }
+main:has(.field-bar) .content .steps .step .step-problem .link-btn { width: auto; min-height: 32px; margin: 0 0 0 auto; padding: 0 4px; background: none; box-shadow: none; border: 0; color: #303030; font-size: 13px; font-weight: 600; text-decoration: underline }
