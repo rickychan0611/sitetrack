@@ -8,6 +8,8 @@ import {
   unitSteps,
   floorSteps,
   swingDoorKeys,
+  scopeSlots,
+  slotFind,
   sections,
   status,
   carried,
@@ -211,7 +213,7 @@ async function upload(file, kind) {
   if (!r.ok) throw Error(await r.text());
   return (await r.json()).path;
 }
-function Job({ t, actor, act, onStatus }) {
+function Job({ t, actor, act }) {
   const mine = t.crew.includes(actor);
   const [open, toggle] = useOpenJob(t.id);
   const late = carried(t, day(new Date()));
@@ -234,11 +236,8 @@ function Job({ t, actor, act, onStatus }) {
         </p>
       )}
       <p>
-        {status(t)}{t.statusOverride && " (Supervisor override)"} · {t.crew.join(", ") || "Open to claim"} · {shortDay(t.when)}
+        {status(t)} · {t.crew.join(", ") || "Open to claim"} · {shortDay(t.when)}
       </p>
-      {onStatus && (
-        <button type="button" className="job-status-btn" onClick={() => onStatus(t)}>Change status</button>
-      )}
       {status(t) === "Blocked" && (
         <p role="status">
           Blocked · {t.statusOverride?.reason || t.block?.note || "No reason recorded"} <FileLink name={t.block?.photo} />
@@ -246,6 +245,24 @@ function Job({ t, actor, act, onStatus }) {
       )}
       <FileLink name={t.photo} />
       <div className="steps">
+        {t.steps.length > 1 && (() => {
+          // "All" box: ticks every item; tap again to clear. Shows – when only some are ticked.
+          const n = t.steps.filter((x) => x.done).length;
+          const all = n === t.steps.length, some = n > 0 && !all;
+          return (
+            <div className="step step-all">
+              <button
+                className="step-check"
+                disabled={!mine || (status(t) === "Blocked" && !all)}
+                aria-pressed={all ? "true" : some ? "mixed" : "false"}
+                onClick={() => act({ op: "allSteps", id: t.id, done: !all })}
+              >
+                <span className={"box" + (some ? " box-some" : "")} aria-hidden="true">{all ? "✓" : some ? "–" : ""}</span>
+                <span className="step-label">All</span>
+              </button>
+            </div>
+          );
+        })()}
         {t.steps.map((x, i) => (
           <div key={i} className={"step" + ((x.rejectedBy || []).includes(actor) ? " rejected" : "")}>
             <button
@@ -611,8 +628,9 @@ function UnitDetail({ s, u, f, c, jobs, onPick, act }) {
   const doors = sp ? doorTypes.filter((t) => sp.doors[t.key]) : [];
   const planned = u ? unitSteps(u, c, specsOf(s), bathHwOf(s)) : floorSteps(f, c, metalOf(s));
   const steps = jobs.flatMap((t) =>
-    t.steps.map((x) => ({
+    t.steps.map((x, index) => ({
       ...x,
+      index,
       task: t,
       crew: t.crew.filter((n) => !(x.rejectedBy || []).includes(n)),
       block: status(t) === "Blocked",
@@ -657,7 +675,6 @@ function UnitDetail({ s, u, f, c, jobs, onPick, act }) {
   return (
     <>
     {!onPick && jobs.filter((t) => t.statusOverride).map((t) => <p key={t.id}>{t.title} · {status(t)} (Supervisor override)</p>)}
-    {onPick && jobs.map((task) => <SupervisorTask key={JSON.stringify([task.id, task.statusOverride])} task={task} staff={s.staff} act={act} onPick={onPick} />)}
     <ul className="ss-items">
       {[...rows, ...extra.map((x, i) => ({ key: "x" + i, label: x.name, qty: "", step: x }))].map((r) => (
         <li
@@ -667,6 +684,15 @@ function UnitDetail({ s, u, f, c, jobs, onPick, act }) {
           role={onPick && r.step ? "button" : undefined}
           tabIndex={onPick && r.step ? 0 : undefined}
         >
+          {onPick && (
+            r.step ? (
+              <button type="button" className={"ss-tick" + (r.step.done ? " on" : "")} aria-pressed={r.step.done}
+                aria-label={(r.step.done ? "Untick " : "Tick ") + r.label}
+                onClick={(e) => { e.stopPropagation(); act({ op: "step", id: r.step.task.id, index: r.step.index, done: !r.step.done }); }}>
+                {r.step.done ? "✓" : ""}
+              </button>
+            ) : <span className="ss-tick off" aria-hidden="true" />
+          )}
           <span className="ss-item-label">{r.label}</span>
           <span className="ss-item-state">
             {r.step &&
@@ -803,14 +829,94 @@ function DatesModal({ d, act, close }) {
     </dialog>
   );
 }
-function CategoryAssignModal({ d, staff, act, close }) {
+// Name of a supervisor-table row.
+const scopeLabel = (sc) =>
+  sc.unit ? "Unit " + sc.unit + (sc.category ? " · " + sc.category : "")
+  : ["Level " + sc.floor, sc.section && "Section " + sc.section, sc.category].filter(Boolean).join(" · ");
+// Assign / Status buttons on a supervisor-table row (level, section, category or unit).
+function RowActions({ scope, onAssign, onStatus }) {
+  const stop = (fn) => (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    fn(scope);
+  };
+  return (
+    <span className="row-actions">
+      <button type="button" className="ss-assign" onClick={stop(onAssign)}>Assign</button>
+      <button type="button" className="ss-assign" onClick={stop(onStatus)}>Status</button>
+    </span>
+  );
+}
+// Change the status of every task under a row at once.
+function ScopeStatusModal({ s, scope, act, close }) {
   const ref = useRef(null);
-  // Per person: "all" (on every unit), "none", or "some" (left as is).
+  const tasks = scopeSlots(s, scope).map((x) => slotFind(s, x)).filter(Boolean);
+  const total = scopeSlots(s, scope).length;
+  const [value, setValue] = useState("");
+  const [reason, setReason] = useState("");
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  const counts = taskStatuses.map((x) => [x, tasks.filter((t) => status(t) === x).length]).filter(([, n]) => n);
+  return (
+    <dialog ref={ref} className="assign-modal" onClose={close} onClick={(e) => e.target === ref.current && ref.current.close()}>
+      <form
+        method="dialog"
+        onSubmit={(e) => {
+          e.preventDefault();
+          ref.current.close();
+          act({ op: "statusScope", floor: scope.floor, section: scope.section, category: scope.category, unit: scope.unit,
+            state: value || null, reason: value === "Blocked" ? reason : "" });
+        }}
+      >
+        <header>
+          <div>
+            <strong>Status · {scopeLabel(scope)}</strong>
+            <small>{total} task{total === 1 ? "" : "s"}{counts.length ? " · now " + counts.map(([x, n]) => n + " " + x.toLowerCase()).join(", ") : ""}</small>
+          </div>
+          <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
+        </header>
+        <div className="assign-body">
+          <p className="assign-label">Set every task here to</p>
+          <div className="status-choices" role="radiogroup" aria-label="Status">
+            <label className="assign-person">
+              <input type="radio" name="state" checked={value === ""} onChange={() => setValue("")} />
+              <span>Automatic (follows the checklist)</span>
+            </label>
+            {taskStatuses.map((state) => (
+              <label key={state} className="assign-person">
+                <input type="radio" name="state" checked={value === state} onChange={() => setValue(state)} />
+                <span className={"ss-state ss-" + slug(state)}>{state}</span>
+              </label>
+            ))}
+          </div>
+          {value === "Blocked" && (
+            <label className="assign-date">
+              Reason (optional)
+              <input maxLength={500} value={reason} placeholder="e.g. Missing material" onChange={(e) => setReason(e.target.value)} />
+            </label>
+          )}
+          <p className="assign-note">Applies to all {total} task{total === 1 ? "" : "s"} under {scopeLabel(scope)}. Automatic removes any status you set, so the checklist decides again.</p>
+        </div>
+        <footer>
+          <button type="button" onClick={() => ref.current.close()}>Cancel</button>
+          <button className="solid">Save status</button>
+        </footer>
+      </form>
+    </dialog>
+  );
+}
+// Assign people to every task under a row at once, for one work day.
+function CategoryAssignModal({ s, scope, act, close }) {
+  const staff = s.staff;
+  const slots = scopeSlots(s, scope);
+  const d = { tasks: slots.map((x) => slotFind(s, x)) };
+  const ref = useRef(null);
+  // Per person: "all" (on every task here), "none", or "some" (left as is).
   const init = Object.fromEntries(
     staff.map((n) => {
-      const k = d.tasks.filter((t) => t.crew.includes(n)).length;
-      const total = d.floorLevel ? 1 : d.units.length;
-      return [n, k && k === total && d.tasks.length === total ? "all" : k ? "some" : "none"];
+      const k = d.tasks.filter((t) => t?.crew.includes(n)).length;
+      return [n, k && k === slots.length ? "all" : k ? "some" : "none"];
     }),
   );
   const [st, S] = useState(init);
@@ -830,13 +936,13 @@ function CategoryAssignModal({ d, staff, act, close }) {
           const remove = staff.filter((n) => st[n] === "none" && init[n] !== "none");
           ref.current.close();
           if (add.length || remove.length)
-            act({ op: "assignCategory", floor: d.f, section: d.sec, category: d.c, add, remove, when, unit: d.units.length === 1 ? d.units[0] : undefined });
+            act({ op: "assignScope", floor: scope.floor, section: scope.section, category: scope.category, unit: scope.unit, add, remove, when });
         }}
       >
         <header>
           <div>
-            <strong>Assign · {d.floorLevel || d.units.length > 1 ? d.c : "Unit " + d.units[0] + " · " + d.c}</strong>
-            <small>Level {d.f} · {d.floorLevel ? "common areas, all metal doors" : "Section " + d.sec + " · " + (d.units.length > 1 ? "units " + d.units.join(", ") : "Unit " + d.units[0])}</small>
+            <strong>Assign · {scopeLabel(scope)}</strong>
+            <small>{slots.length} task{slots.length === 1 ? "" : "s"}{scope.category && !scope.unit && !scope.section ? " · common areas" : ""}</small>
           </div>
           <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
         </header>
@@ -851,16 +957,16 @@ function CategoryAssignModal({ d, staff, act, close }) {
               />
               <i style={{ background: dot(n) }} />
               <span>{n}</span>
-              {st[n] === "some" && <small className="assign-some">some units</small>}
+              {st[n] === "some" && <small className="assign-some">some tasks</small>}
             </label>
           ))}
-          <p className="assign-label">Start on · {shortDay(when)}</p>
+          <p className="assign-label">Work day · {shortDay(when)}</p>
           <QuickDates value={when} set={W} from={day(new Date())} />
           <label className="assign-date">
             Or pick any date
             <DateInput required value={when} onChange={(e) => W(e.target.value)} />
           </label>
-          <p className="assign-note">{d.floorLevel ? "Ticked people are put on every metal door on this level. Unticked people are taken off." : d.units.length > 1 ? "Ticked people are put on every unit and item in this category. Unticked people are taken off." : "Ticked people are put on every item in this unit. Unticked people are taken off."}</p>
+          <p className="assign-note">Ticked people are put on all {slots.length} task{slots.length === 1 ? "" : "s"} under {scopeLabel(scope)} for this day only. Unticked people are taken off. Nothing carries over: assign again for another day.</p>
         </div>
         <footer>
           <button type="button" onClick={() => ref.current.close()}>Cancel</button>
@@ -1045,7 +1151,8 @@ function Fold({ open, className, summary, children }) {
   );
 }
 
-const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filtering, assign, on: tableDay, setPick, setDateEdit, setCatEdit, setOneDay, setStatusTask }) {
+const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filtering, assign, on: tableDay, setPick, setDateEdit, setCatEdit, setOneDay, setStatusTask, setScopeStatus }) {
+  const actions = (scope) => assign && <RowActions scope={scope} onAssign={setCatEdit} onStatus={setScopeStatus} />;
   const shown = jobs.filter(match);
   const today = day(new Date(), s.tz);
   const on = tableDay || today;
@@ -1063,7 +1170,7 @@ const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filt
         if (filtering && !fJobs.length && !fOne.length) return null;
         return (
           <Fold key={f} className="ss-floor" open={filtering} summary={<>
-              <span className="ss-title">Level {f}<Late n={late(fJobs)} /></span>
+              <span className="ss-title">Level {f}<Late n={late(fJobs)} />{actions({ floor: f })}</span>
               <small>{fJobs.length ? progress(fJobs) || fJobs.length + " jobs" : "No work yet"}</small>
             </>}>{() => (<>
             {Object.entries(sections).map(([sec, suffixes]) => {
@@ -1073,7 +1180,7 @@ const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filt
               const units = suffixes.map((x) => f + x);
               return (
                 <Fold key={sec} className="ss-section" open={filtering} summary={
-                    <span className="ss-title">Section {sec}<Late n={late(sJobs)} /></span>
+                    <span className="ss-title">Section {sec}<Late n={late(sJobs)} />{actions({ floor: f, section: sec })}</span>
                   }>{() => [<OneDayList key="oneday" tasks={sOne} assign={assign} on={on} today={today}
                       onAdd={() => setOneDay({ f, sec, when: on < today ? today : on })}
                       onAgain={(t) => setOneDay({ f, sec, title: t.title, crew: t.crew, when: shiftDay(on < today ? today : on, 1), again: true })}
@@ -1090,19 +1197,7 @@ const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filt
                           <span className="ss-title">
                             {c}
                             <Late n={late(cJobs)} />
-                            {assign && (
-                              <button
-                                type="button"
-                                className="ss-assign"
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  setCatEdit({ f, sec, c, units: cUnits });
-                                }}
-                              >
-                                Assign
-                              </button>
-                            )}
+                            {actions({ floor: f, section: sec, category: c })}
                           </span>
                           <span className={"ss-state ss-" + unitState(cJobs).replace(/\s/g, "-").toLowerCase()}>
                             {unitState(cJobs)}{progress(cJobs) && " · " + progress(cJobs)}
@@ -1122,19 +1217,7 @@ const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filt
                                     <span className="ss-title">
                                       Unit {u}
                                       <Late n={late(uJobs)} />
-                                      {assign && (
-                                        <button
-                                          type="button"
-                                          className="ss-assign"
-                                          onClick={(e) => {
-                                            e.preventDefault();
-                                            e.stopPropagation();
-                                            setCatEdit({ f, sec, c, units: [u] });
-                                          }}
-                                        >
-                                          Assign
-                                        </button>
-                                      )}
+                                      {actions({ floor: f, section: sec, category: c, unit: u })}
                                     </span>
                                     <span className={"ss-state ss-" + state.replace(/\s/g, "-").toLowerCase()}>
                                       {state} {progress(uJobs) && "· " + progress(uJobs)}
@@ -1164,13 +1247,7 @@ const SiteTree = memo(function SiteTree({ s, admin, act, jobs, match, card, filt
                         <span className="ss-title">
                           {c}
                           <Late n={late(cJobs)} />
-                          {assign && (
-                            <button type="button" className="ss-assign" onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              setCatEdit({ f, sec: "", c, units: [], floorLevel: true });
-                            }}>Assign</button>
-                          )}
+                          {actions({ floor: f, category: c })}
                         </span>
                         <span className={"ss-state ss-" + state.replace(/\s/g, "-").toLowerCase()}>
                           {state}{progress(cJobs) && " · " + progress(cJobs)}
@@ -1219,25 +1296,19 @@ function SiteStatus(props) {
   const [catEdit, setCatEdit] = useState(null);
   const [oneDay, setOneDay] = useState(null);
   const [statusTask, setStatusTask] = useState(null);
+  const [scopeStatus, setScopeStatus] = useState(null);
   const picked = pick && props.jobs.find((t) => t.id === pick.id);
   return (
     <>
       {dateEdit && <DatesModal d={dateEdit} act={props.act} close={() => setDateEdit(null)} />}
-      {catEdit && (
-        <CategoryAssignModal
-          d={{ ...catEdit, tasks: props.jobs.filter((t) => t.kind === "Install" && t.category === catEdit.c &&
-            (catEdit.floorLevel ? t.common && t.floor === catEdit.f : catEdit.units.includes(t.unit))) }}
-          staff={props.s.staff}
-          act={act}
-          close={() => setCatEdit(null)}
-        />
-      )}
+      {catEdit && <CategoryAssignModal s={props.s} scope={catEdit} act={act} close={() => setCatEdit(null)} />}
+      {scopeStatus && <ScopeStatusModal s={props.s} scope={scopeStatus} act={props.act} close={() => setScopeStatus(null)} />}
       {picked && <AssignModal t={picked} staff={props.s.staff} act={props.act} close={() => setPick(null)} />}
       {oneDay && <OneDayModal d={oneDay} staff={props.s.staff} act={props.act} close={() => setOneDay(null)} />}
       {statusTask && (
         <StatusModal task={props.jobs.find((t) => t.id === statusTask.id) || statusTask} staff={props.s.staff} act={props.act} close={() => setStatusTask(null)} />
       )}
-      <SiteTree {...props} act={act} card={card} match={match} setPick={setPick} setDateEdit={setDateEdit} setCatEdit={setCatEdit} setOneDay={setOneDay} setStatusTask={setStatusTask} />
+      <SiteTree {...props} act={act} card={card} match={match} setPick={setPick} setDateEdit={setDateEdit} setCatEdit={setCatEdit} setOneDay={setOneDay} setStatusTask={setStatusTask} setScopeStatus={setScopeStatus} />
     </>
   );
 }
@@ -1611,7 +1682,6 @@ export default function Page() {
     [tab, T] = useState("Today"),
     [reportDay, setReportDay] = useState(""),
     [workDay, setWorkDay] = useState(""),
-    [statusTask, setStatusTask] = useState(null),
     [copyFeedback, setCopyFeedback] = useState(null),
     [filter, F] = useState(""),
     [msg, M] = useState(""),
@@ -1694,9 +1764,9 @@ export default function Page() {
     today = s && day(new Date(), s.tz),
     who = actor;
   const jobs = s?.tasks || [],
-    updatedToday = new Set(s?.events.filter((e) => e.op === "supervisorStatus" && e.day === today).map((e) => e.id)),
-    daily = jobs.filter((t) => t.when === today || carried(t, today) || updatedToday.has(t.id)),
-    card = (t) => <Job key={t.id} t={t} actor={actor} act={act} onStatus={data?.admin ? setStatusTask : undefined} />;
+    // Only jobs the supervisor set for today; nothing carries over.
+    daily = jobs.filter((t) => t.when === today),
+    card = (t) => <Job key={t.id} t={t} actor={actor} act={act} />;
   const selectedDay = reportDay || today;
   const viewDay = workDay && workDay < today ? workDay : today;
   const past = tab === "Today" && s && viewDay < today ? workOn(s, who, viewDay) : [];
@@ -1776,9 +1846,6 @@ export default function Page() {
           </small>
           <h1>{tab === "Today" && viewDay < today ? "My jobs" : menuLabels[tab]}</h1>
           <fieldset className="content">
-            {statusTask && data.admin && (
-              <StatusModal task={jobs.find((t) => t.id === statusTask.id) || statusTask} staff={s.staff} act={act} close={() => setStatusTask(null)} />
-            )}
             {tab === "Today" && (
               <>
                 <DayNav on={viewDay} today={today} max={today} label="Choose a day"

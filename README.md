@@ -23,6 +23,8 @@ Open Board to claim or join jobs. Open Today for the selected person's dated lis
 
 Today opens on the current day. Tap ← to look back at earlier days: each card shows what was assigned to you and how far it got by the end of that day. Tap → to come forward again (it stops at today).
 
+Nothing carries over. A job is on a person's Today list only on the day the supervisor assigns it for; unfinished work is assigned again for another day. In Supervisor → Assign work every row (Level, Section, Category, Unit, and each level's metal-door categories) has Assign and Status buttons that change every task under that row at once; the Unit row changes that one task, and each item inside a unit has a tick box. On the Today list each checklist has an All box: tap to tick every item, tap again to clear; it shows – when only some are ticked.
+
 Supervisors can add one-day tasks from Supervisor → Assign work. Each level section has + Add one-day task: enter a task or category name, pick the date (Today, Tomorrow, the next weekdays or any date) and tick the staff. The task appears only on that date, on the supervisor table and on the assigned people's Today list. It is never added to the permanent categories and never carries over. Past one-day tasks stay in that day's history; use Schedule again to put the same task on another day. The arrows above the table choose which day's one-day tasks are shown, including future days.
 
 Every day's report ends with a Site Cleaning & Maintenance section. It lists the everyday items (default: "Cleaned saw room.", editable in Supervisor → Daily log) plus any one-off notes added on the Report page for that day.
