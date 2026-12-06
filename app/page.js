@@ -238,7 +238,7 @@ function PastJob({ item, planned }) {
     <article className={"job-card past-job" + (open ? " open" : "")}>
       <JobHead t={t} open={open} toggle={toggle} meta={<>
         <span className={"ss-state ss-" + slug(planned ? "Assigned" : facts.state)}>{planned ? "Planned" : facts.state}</span>
-        <span>{taskRef(t)} · {stepCount(facts.checked)}</span>
+        <span>{stepCount(facts.checked)}</span>
         {t.due && <span className="due-chip">Due {shortDay(t.due)}</span>}
       </>} />
       <MapButton t={t} />
@@ -340,7 +340,7 @@ function Job({ t, actor, act }) {
     <article className={"job-card" + (open ? " open" : "")}>
       <JobHead t={t} open={open} toggle={toggle} meta={<>
         <span className={"ss-state ss-" + slug(status(t))}>{status(t)}</span>
-        <span>{taskRef(t)} · {stepCount(t.steps.map((x) => x.done))}</span>
+        <span>{stepCount(t.steps.map((x) => x.done))}</span>
         {t.due && <span className={"due-chip" + (t.due < today && status(t) !== "Completed" ? " late" : "")}>Due {shortDay(t.due)}</span>}
         {t.notes?.length > 0 && <span className="note-chip"><NoteIcon />{t.notes.length}</span>}
         {t.fixes?.length > 0 && !t.rework && <span className="fixed-chip">Fixed ×{t.fixes.length}</span>}
@@ -507,7 +507,7 @@ function CantDoModal({ t, act, close, index }) {
         <header>
           <div>
             <strong>{item ? "Problem · " + item.label : "Can't do · " + t.title}</strong>
-            <small>{t.unit ? "Unit " + t.unit + " · " : ""}{item ? t.title + " · " : ""}{taskRef(t)}</small>
+            <small>{[t.unit && "Unit " + t.unit, item && t.title].filter(Boolean).join(" · ")}</small>
           </div>
           <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
         </header>
@@ -1345,7 +1345,7 @@ function NotesModal({ t, scope, act, actor, admin, title, close }) {
         <header>
           <div>
             <strong>Notes & files · {title}</strong>
-            <small>{t ? taskRef(t) + " · " : ""}Shown on the worker's list and in the supervisor table</small>
+            <small>Shown on the worker's list and in the supervisor table</small>
           </div>
           <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
         </header>
@@ -1507,7 +1507,7 @@ function MetaModal({ d, act, close }) {
         <header>
           <div>
             <strong>Due date</strong>
-            <small>{scopeLabel(d.scope)}{d.job ? " · " + taskRef(d.job) : ""}</small>
+            <small>{scopeLabel(d.scope)}</small>
           </div>
           <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
         </header>
@@ -1696,7 +1696,7 @@ function OneDayList({ tasks, assign, on, today, onAdd, onAgain, onEdit, onStatus
             return (
               <li key={t.id}>
                 <div className="ss-oneday-row">
-                  <span className="ss-oneday-title"><span translate="no">{t.title}</span> <small className="ref">{taskRef(t)}</small></span>
+                  <span className="ss-oneday-title"><span translate="no">{t.title}</span></span>
                   <NotesButton t={t} act={act} actor={actor} admin={assign} title={t.title} />
                   <span className={"ss-state ss-" + slug(status(t))}>{status(t)}</span>
                   {assign && (
@@ -1774,7 +1774,7 @@ function AssignModal({ s, t, staff, act, close, on }) {
         <header>
           <div>
             <strong>Assign · {t.unit ? "Unit " + t.unit : t.location || "Site"}</strong>
-            <small>{t.title}{t.category && t.category !== t.title ? " · " + t.category : ""} · {taskRef(t)}</small>
+            <small>{t.title}{t.category && t.category !== t.title ? " · " + t.category : ""}</small>
           </div>
           <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
         </header>
@@ -1907,7 +1907,6 @@ const SiteTree = memo(function SiteTree({ s, admin, act, actor, jobs, match, car
                                 <Fold open={filtering || expanded} summary={<>
                                     <span className="ss-title">
                                       Unit {u}
-                                      <small className="ref">{job ? taskRef(job) : ""}</small>
                                       {(assign || job?.notes?.length > 0) && <NotesButton t={job} scope={{ floor: f, section: sec, category: c, unit: u }} act={act} actor={actor} admin={assign} title={"Unit " + u + " · " + c} />}
                                       {assign && jobMenu({ floor: f, section: sec, category: c, unit: u }, job, "Unit " + u + " · " + c)}
                                     </span>
@@ -1945,7 +1944,6 @@ const SiteTree = memo(function SiteTree({ s, admin, act, actor, jobs, match, car
                     <Fold key={c} className="ss-category" open={filtering || expanded} summary={<>
                         <span className="ss-title">
                           {c}
-                          <small className="ref">{job ? taskRef(job) : ""}</small>
                           {(assign || job?.notes?.length > 0) && <NotesButton t={job} scope={{ floor: f, category: c }} act={act} actor={actor} admin={assign} title={"Level " + f + " · " + c} />}
                           {assign && jobMenu({ floor: f, category: c }, job, "Level " + f + " · " + c)}
                         </span>
@@ -2130,7 +2128,7 @@ function ItemsSheet({ task, staff, act, close }) {
       <header>
         <div>
           <strong>{t.unit ? "Unit " + t.unit + " · " : ""}<span translate={t.oneDay ? "no" : undefined}>{t.title}</span></strong>
-          <small>{taskRef(t)} · {status(t)} · {itemCount([t])}</small>
+          <small>{status(t)} · {itemCount([t])}</small>
         </div>
         <button type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
       </header>
@@ -2179,7 +2177,6 @@ function JobsSheet({ title, tasks, staff, act, close }) {
             <span className="jobs-sheet-main">
               <b>{t.unit ? "Unit " + t.unit : t.oneDay ? "" : "Level " + t.floor}</b>
               <span translate={t.oneDay ? "no" : undefined}>{t.title}</span>
-              <small className="ref">{taskRef(t)}</small>
             </span>
             <span className={"ss-state ss-" + slug(status(t))}>{t.rework ? "Fix needed" : status(t)}</span>
             <span className="jobs-sheet-items">{itemCount([t])}</span>
@@ -2344,7 +2341,6 @@ function Overview({ s, act, admin, today }) {
               <div className="ov-main">
                 <b>{x.slot?.unit ? "Unit " + x.slot.unit : x.t?.oneDay ? "Lv " + x.floor + " · " + x.section : "Lv " + x.floor}</b>
                 <span translate={x.t?.oneDay ? "no" : undefined}>{x.t?.oneDay ? x.t.title : x.category}</span>
-                {x.t && <small className="ref">{taskRef(x.t)}</small>}
               </div>
               <div className="ov-side">
                 <span className={"ss-state ss-" + slug(x.state === "Fix needed" ? "Blocked" : x.state)}>{x.state}</span>
@@ -3037,7 +3033,7 @@ export default function Page() {
                       <h3>{n} · {plural(mine.length, "job")}, {mine.filter((t) => status(t) === "Completed").length} done</h3>
                       {mine.map((t) => (
                         <p key={t.id}>
-                          {taskRef(t)} · {t.unit ? "Unit " + t.unit + " · " : ""}{t.title}
+                          {t.unit ? "Unit " + t.unit + " · " : ""}{t.title}
                         </p>
                       ))}
                     </article>

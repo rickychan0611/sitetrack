@@ -395,7 +395,7 @@ test("P1-1: due dates, IDs and notes; duplicates warn only for the same person",
   assert.equal(taskRef(bb), "408-BB");
   sup({ op: "taskMeta", id: bb.id, due: "2026-12-09", note: "Done up to 404" });
   assert.equal(bb.due, "2026-12-09");
-  assert.match(report(s, "2026-12-05"), /Due in the next 7 days\n- 408-BB · Baseboard \(Unit 408\) · due Wed, Dec 9 · Sam/);
+  assert.match(report(s, "2026-12-05"), /Due in the next 7 days\n- Baseboard \(Unit 408\) · due Wed, Dec 9 · Sam/);
   // One-day task that repeats Sam's fixed Baseboard 408 work → warning for Sam only.
   const od = { title: "Baseboard 408", floor: "4", section: "C" };
   assert.equal(duplicateWarnings(s, { when: "2026-12-05", people: ["Sam"], oneDay: od }).length, 1);
