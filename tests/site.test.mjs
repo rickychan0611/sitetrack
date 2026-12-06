@@ -667,3 +667,19 @@ test("report splits into work done (with cleaning) and follow-up, with no Planne
   assert.match(followUp, /\d\. By person\n- Jo: 1 job · 0 finished · 1 item done today/);
   assert.doesNotMatch(followUp + done, /Planned for/);
 });
+
+test("due dates are set per section and apply to every job in it", async () => {
+  const { dueOf, reportParts } = await import("../lib/site.mjs");
+  const s = seed(true, "UTC", false);
+  const at = new Date("2030-06-02T12:00Z");
+  const t = s.tasks.find((x) => x.unit);
+  const fl = String(t.unit)[0], sec = section(t.unit);
+  assert.throws(() => apply(s, { op: "sectionDue", floor: fl, section: sec, due: "2030-06-05" }, "Jo", false, at));
+  apply(s, { op: "sectionDue", floor: fl, section: sec, due: "2030-06-05" }, "Alex", true, at);
+  assert.equal(dueOf(s, t), "2030-06-05");
+  const other = s.tasks.find((x) => x.unit && section(x.unit) !== sec);
+  if (other) assert.equal(dueOf(s, other), "");
+  assert.match(reportParts(s, "2030-06-02").followUp, new RegExp("- Level " + fl + " · Section " + sec + " · due Wed, Jun 5 · \\d+ jobs? not done"));
+  apply(s, { op: "sectionDue", floor: fl, section: sec, due: "" }, "Alex", true, at);
+  assert.equal(dueOf(s, t), "");
+});
