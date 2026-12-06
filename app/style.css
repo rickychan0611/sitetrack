@@ -1139,3 +1139,6 @@ main:has(.field-bar) .content .job-card .job-notes-head .note-btn.wide {
   color: #005bd3; font-weight: 650; text-decoration: underline; text-underline-offset: 3px }
 main:has(.field-bar) .content .job-card .job-notes-head .note-btn.wide svg { color: #005bd3 }
 @media (max-width: 480px) { main:has(.field-bar) .content .job-card .job-notes-head .note-btn.wide { min-height: 44px } }
+/* Photo or PDF always on its own line under the note text */
+.job-card .job-notes li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px }
+.job-card .job-notes li .note-file { justify-self: start }
