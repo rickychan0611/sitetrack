@@ -42,3 +42,7 @@ These apply to every screen, pop-up and new element. Check them before you finis
 - **AI agents assigning work:** follow `lib/agent-rules.mjs` (shown at /agent-rules). Keep those rules in step when categories or assigning behaviour change.
 - **Guide for AI agents:** `lib/agent-guide.mjs` (shown at /agent-guide) explains every feature. Update it in the same change whenever a feature, button name or page changes.
 - **Chinese translation:** screen text is translated from `lib/i18n.mjs`. When you add or change English screen text, add its Simplified Chinese there (exact text, or a pattern for text with numbers/dates/names). Mark what people type with `translate="no"`.
+
+## Deploying
+- Commit straight to `master` after `npm test` and `npm run build` pass. Vercel deploys `master` to production.
+- No preview deployments: `vercel.json` turns off deploys for every other branch, because each preview made a Neon database branch and the plan allows only 10.
