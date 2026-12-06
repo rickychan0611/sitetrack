@@ -347,9 +347,9 @@ function Job({ t, actor, act }) {
       </>} />
       <MapButton t={t} />
       {(() => {
-        // Shown without tapping: a fix to do, and the supervisor's notes for today.
-        const supToday = (t.notes || []).filter((n) => n.sup && n.on === today);
-        if (!t.rework && !supToday.length && !t.block) return null;
+        // Shown without tapping: a fix to do, a Can't do, and every note with its photo or PDF.
+        const notes = t.notes || [];
+        if (!t.rework && !notes.length && !t.block) return null;
         return (
           <div className="job-callouts">
             {t.block && (
@@ -360,18 +360,31 @@ function Job({ t, actor, act }) {
               </div>
             )}
             {t.rework && <p className="job-fix">Fix needed: {t.rework.note}</p>}
-            {supToday.map((n, i) => (
-              <div key={i} className="sup-note"><NoteIcon /> <span><b>{n.by}{n.text ? ":" : ""}</b> <span translate="no">{n.text}</span>{n.file && <NoteFile file={n.file} />}</span></div>
-            ))}
+            {notes.length > 0 && (
+              <section className="job-notes" aria-label="Notes">
+                <div className="job-notes-head">
+                  <b><NoteIcon /> Notes</b>
+                  <NotesButton t={t} act={act} actor={actor} title={t.title} label="Notes & files" />
+                </div>
+                <ul>
+                  {notes.map((n, i) => (
+                    <li key={i} className={n.sup ? "sup" : ""}>
+                      <small>{n.by} · {shortDay(n.on)}{n.edited ? " · edited" : ""}</small>
+                      {n.text && <p translate="no">{n.text}</p>}
+                      <NoteFile file={n.file} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </div>
         );
       })()}
       {open && <div className="job-body">
       {t.location && <p>{t.location}</p>}
-      <div className="job-tools">
+      {!t.notes?.length && <div className="job-tools">
         <NotesButton t={t} act={act} actor={actor} title={t.title} label="Notes & files" />
-
-      </div>
+      </div>}
       {late && (
         <p className="carried">
           <i /> Not done · from {shortDay(t.when)}

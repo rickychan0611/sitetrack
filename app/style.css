@@ -1097,3 +1097,18 @@ main:has(.field-bar) .content .report-card .log-actions button { min-height: 44p
 main:has(.field-bar) .content .report-card [role=status]:empty { display: none }
 main:has(.field-bar) .content .report-follow { background: #fffaf5; border-color: #f0dcc4 }
 main:has(.field-bar) .content .report-card .empty { margin: 0 }
+
+/* ===== Job card: all notes shown in the blue box, Notes & files button top right ===== */
+.job-card .job-notes { display: grid; gap: 8px; min-width: 0; padding: 12px; background: #f1f8ff; border-radius: 10px }
+.job-card .job-notes-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-width: 0 }
+.job-card .job-notes-head > b { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 650; color: #303030 }
+.job-card .job-notes-head > b svg { width: 16px; height: 16px; color: #005bd3 }
+main:has(.field-bar) .content .job-card .job-notes-head .note-btn.wide { min-height: 44px; background: #fff }
+.job-card .job-notes ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none }
+.job-card .job-notes li { display: grid; gap: 4px; min-width: 0; padding: 8px 12px; background: #fff; border-radius: 8px; box-shadow: 0 0 0 1px #d6e8fb inset }
+.job-card .job-notes li.sup { box-shadow: 0 0 0 1px #9cc7f2 inset }
+.job-card .job-notes li small { font-size: 12px; color: #616161 }
+.job-card .job-notes li p { margin: 0; font-size: 14px; line-height: 20px; color: #303030; overflow-wrap: anywhere; white-space: pre-wrap }
+.job-card .job-notes li .note-file { justify-self: start; max-width: 100% }
+.job-card .job-notes li .note-file.img img { width: 160px; max-width: 100%; height: 120px }
+@media (max-width: 360px) { .job-card .job-callouts { padding-left: 16px } }
