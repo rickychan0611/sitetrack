@@ -1142,3 +1142,10 @@ main:has(.field-bar) .content .job-card .job-notes-head .note-btn.wide svg { col
 /* Photo or PDF always on its own line under the note text */
 .job-card .job-notes li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px }
 .job-card .job-notes li .note-file { justify-self: start }
+/* Note: name left, date right; message on the next line; attachment below */
+.job-card .job-notes li { gap: 2px }
+.job-card .job-notes .note-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0 }
+.job-card .job-notes .note-top b { font-size: 13px; font-weight: 700; color: #1a1a1a; overflow-wrap: anywhere }
+.job-card .job-notes li.sup .note-top b { color: #005bd3 }
+.job-card .job-notes .note-top small { flex: none; font-size: 12px; color: #616161 }
+.job-card .job-notes li .note-file { margin-top: 4px }

@@ -369,7 +369,8 @@ function Job({ t, actor, act }) {
                 <ul>
                   {notes.map((n, i) => (
                     <li key={i} className={n.sup ? "sup" : ""}>
-                      <p><b>{n.by}</b> <small>{shortDay(n.on)}{n.edited ? " · edited" : ""}</small>{n.text && <> <span translate="no">{n.text}</span></>}</p>
+                      <div className="note-top"><b>{n.by}</b><small>{shortDay(n.on)}{n.edited ? " · edited" : ""}</small></div>
+                      {n.text && <p translate="no">{n.text}</p>}
                       <NoteFile file={n.file} small />
                     </li>
                   ))}
