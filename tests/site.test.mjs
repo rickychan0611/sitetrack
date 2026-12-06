@@ -115,7 +115,7 @@ test("daily log separates dated assignments from completed jobs and subitems", (
   assert.match(partial, /On-site personnel: Alex, Jo, Sam\n/);
   assert.match(done(partial), /Entry casing — Fit casing/);
   assert.match(done(partial), /Window sill \(Unit 608\)/);
-  assert.match(done(partial), /Window sill \(Unit 608\) · Sam/);
+  assert.match(done(partial), /Window sill \(Unit 608\)$/m);
   assert.doesNotMatch(done(partial), /Bypass handle|Baseboard|Finish joints/);
   // Unfinished assigned work and per-person totals are listed too.
   assert.match(partial, /Not finished\n- Entry casing \(Unit 606\) — 1 of 2 items · Alex\n- Bypass handle \(Unit 607\) — 0 of 1 item · Jo/);
@@ -228,7 +228,7 @@ test("the daily log lists a finished one-day task under its own title", () => {
   const t = s.tasks.at(-1);
   apply(s, { op: "step", id: t.id, index: 0, done: true }, "Jo", false, at);
   const log = report(s, "2030-09-01");
-  assert.match(log, /\n1\. Clean hallway\n- Level 6 · Section A · Jo\n/);
+  assert.match(log, /\n1\. Clean hallway\n- Level 6 · Section A\n/);
   assert.doesNotMatch(log, /One-day/);
 });
 
@@ -381,7 +381,7 @@ test("P0-5: ticking with All or a supervisor status still reports the work done 
   apply(s, { op: "allSteps", id: t.id, done: true }, "Alex", false, new Date(on + "T18:00Z"));
   const log = report(s, on);
   assert.doesNotMatch(log, /No completed work recorded/);
-  assert.match(log, /1\. Door casing\n- Entry casing \(Unit 606\) · Alex/);
+  assert.match(log, /1\. Door casing\n- Entry casing \(Unit 606\)\n/);
   assert.match(log, /By person\n- Alex: 1 job · 1 finished · 2 items done today/);
 });
 
@@ -644,7 +644,7 @@ test("report credits whoever finished a job, even if it was assigned on an earli
   t.steps.forEach((_, i) => apply(s, { op: "step", id: t.id, index: i, done: true }, "Jo", false, at("2030-06-02")));
   const log = report(s, "2030-06-02");
   assert.match(log, /On-site personnel: Jo\n/);
-  assert.match(log, /\(Unit 606\) · Jo\n/);
+  assert.match(log, /\(Unit 606\)\n/);
   assert.match(log, /By person\n- Jo: 1 job · 1 finished · 2 items done today/);
 });
 
@@ -661,6 +661,8 @@ test("report splits into work done (with cleaning) and follow-up, with no Planne
   assert.match(done, /Fit casing/);
   assert.match(done, /\d\. Site Cleaning & Maintenance\n- Cleaned saw room\.$/);
   assert.doesNotMatch(done, /Not finished|Blocked|By person|Planned/);
+  // Names appear only under On-site personnel, not on the work lines.
+  assert.equal(done.split("\n").filter((l) => l.startsWith("- ") && /· Jo/.test(l)).length, 0);
   assert.match(followUp, /^Follow-up · Sun, Jun 2\n\n1\. Not finished\n- .+1 of 2 items · Jo/);
   assert.match(followUp, /\d\. By person\n- Jo: 1 job · 0 finished · 1 item done today/);
   assert.doesNotMatch(followUp + done, /Planned for/);
