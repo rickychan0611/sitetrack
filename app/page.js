@@ -31,7 +31,7 @@ import {
   specsOf,
   metalOf,
   bathHwOf,
-  report,
+  reportParts,
   shiftDay,
   formatSiteDay,
   taskStatuses,
@@ -2870,7 +2870,8 @@ export default function Page() {
   const selectedDay = reportDay || today;
   const viewDay = workDay || today;
   const past = tab === "Today" && s && viewDay !== today ? workOn(s, who, viewDay) : [];
-  const dailyLog = tab === "Report" && s ? report(s, selectedDay) : "";
+  const parts = tab === "Report" && s ? reportParts(s, selectedDay) : { done: "", followUp: "" };
+  const dailyLog = parts.done;
   const match = matcher(filter);
   return (
     !data ? (
@@ -3036,29 +3037,6 @@ export default function Page() {
               <>
                 <DayNav on={selectedDay} today={today} max={today} label="Report day"
                   set={(d) => setReportDay(d >= today ? "" : d)} />
-                <div className="log-actions">
-                <button
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(dailyLog);
-                      setCopyFeedback({ log: dailyLog, message: "Report copied" });
-                    } catch {
-                      setCopyFeedback({ log: dailyLog, message: "Select the report text and copy it manually." });
-                    }
-                  }}
-                >
-                  Copy report
-                </button>
-                {typeof navigator.share === "function" && <button type="button" onClick={async () => {
-                  try {
-                    await navigator.share({ text: dailyLog });
-                  } catch (error) {
-                    if (error.name !== "AbortError")
-                      setCopyFeedback({ log: dailyLog, message: "Sharing unavailable. Use Copy report." });
-                  }
-                }}>Share</button>}
-                </div>
-                <span role="status">{copyFeedback?.log === dailyLog ? copyFeedback.message : ""}</span>
                 <label>Report date
                   <DateInput max={today} value={selectedDay} onChange={(e) => {
                     if (e.target.validity.valid && e.target.value <= today) setReportDay(e.target.value);
@@ -3066,8 +3044,42 @@ export default function Page() {
                 </label>
                 {selectedDay < today && (!s.reportHistorySince || selectedDay < s.reportHistorySince) &&
                   <p>Historical assignments and progress are based on surviving project records.</p>}
-                <pre>{dailyLog}</pre>
+                <section className="report-card" aria-label="Work done">
+                  <h2>Work done &amp; cleaning</h2>
+                  <p className="report-hint">This is the report to send.</p>
+                  <pre translate="no">{dailyLog}</pre>
+                  <div className="log-actions">
+                    <button type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(dailyLog);
+                          setCopyFeedback({ log: dailyLog, message: "Report copied" });
+                        } catch {
+                          setCopyFeedback({ log: dailyLog, message: "Select the report text and copy it manually." });
+                        }
+                      }}
+                    >
+                      Copy report
+                    </button>
+                    {typeof navigator.share === "function" && <button type="button" onClick={async () => {
+                      try {
+                        await navigator.share({ text: dailyLog });
+                      } catch (error) {
+                        if (error.name !== "AbortError")
+                          setCopyFeedback({ log: dailyLog, message: "Sharing unavailable. Use Copy report." });
+                      }
+                    }}>Share</button>}
+                  </div>
+                  <span role="status">{copyFeedback?.log === dailyLog ? copyFeedback.message : ""}</span>
+                </section>
                 <UpkeepCard s={s} on={selectedDay} actor={actor} admin={data.admin} act={act} />
+                <section className="report-card report-follow" aria-label="Follow-up">
+                  <h2>Blocked, not finished &amp; by person</h2>
+                  <p className="report-hint">For you to follow up. Not included in Copy or Share.</p>
+                  {parts.followUp
+                    ? <pre translate="no">{parts.followUp.split("\n").slice(2).join("\n")}</pre>
+                    : <p className="empty">Nothing blocked or unfinished, and nobody assigned this day.</p>}
+                </section>
 
               </>
             )}

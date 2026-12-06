@@ -1082,3 +1082,18 @@ main:has(.field-bar) .content .job-card > .job-toggle { grid-template-columns: 2
   main:has(.field-bar) .content .job-card > .job-toggle { grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px 10px }
   .job-card .job-chevron { width: 18px; font-size: 20px }
 }
+
+/* ===== Daily report: two cards (work done to send · follow-up) ===== */
+main:has(.field-bar) .content .report-card {
+  display: grid; gap: 8px; min-width: 0; margin: 0 0 16px; padding: 16px;
+  background: #fff; border: 1px solid #e3e3e3; border-radius: 12px }
+main:has(.field-bar) .content .report-card h2 { margin: 0; font-size: 18px; line-height: 24px; overflow-wrap: anywhere }
+main:has(.field-bar) .content .report-card .report-hint { margin: 0; font-size: 13px; color: #616161 }
+main:has(.field-bar) .content .report-card pre {
+  margin: 4px 0 0; padding: 12px; min-width: 0; max-width: 100%;
+  white-space: pre-wrap; overflow-wrap: anywhere; background: #f7f7f7; border: 1px solid #e3e3e3; border-radius: 8px }
+main:has(.field-bar) .content .report-card .log-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0 }
+main:has(.field-bar) .content .report-card .log-actions button { min-height: 44px; margin: 0 }
+main:has(.field-bar) .content .report-card [role=status]:empty { display: none }
+main:has(.field-bar) .content .report-follow { background: #fffaf5; border-color: #f0dcc4 }
+main:has(.field-bar) .content .report-card .empty { margin: 0 }

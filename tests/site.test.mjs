@@ -647,3 +647,21 @@ test("report credits whoever finished a job, even if it was assigned on an earli
   assert.match(log, /\(Unit 606\) · Jo\n/);
   assert.match(log, /By person\n- Jo: 1 job · 1 finished · 2 items done today/);
 });
+
+test("report splits into work done (with cleaning) and follow-up, with no Planned for", async () => {
+  const { reportParts } = await import("../lib/site.mjs");
+  const s = seed(true, "UTC", false);
+  const [multi, single] = s.tasks;
+  const at = new Date("2030-06-02T12:00Z");
+  apply(s, { op: "dispatch", id: multi.id, when: "2030-06-02", crew: ["Jo"] }, "Alex", true, at);
+  apply(s, { op: "dispatch", id: single.id, when: "2030-06-03", crew: ["Jo"] }, "Alex", true, at);
+  apply(s, { op: "step", id: multi.id, index: 0, done: true }, "Jo", false, at);
+  const { done, followUp } = reportParts(s, "2030-06-02");
+  assert.match(done, /^Daily Site Progress Report\n/);
+  assert.match(done, /Fit casing/);
+  assert.match(done, /\d\. Site Cleaning & Maintenance\n- Cleaned saw room\.$/);
+  assert.doesNotMatch(done, /Not finished|Blocked|By person|Planned/);
+  assert.match(followUp, /^Follow-up · Sun, Jun 2\n\n1\. Not finished\n- .+1 of 2 items · Jo/);
+  assert.match(followUp, /\d\. By person\n- Jo: 1 job · 0 finished · 1 item done today/);
+  assert.doesNotMatch(followUp + done, /Planned for/);
+});
