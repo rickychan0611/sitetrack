@@ -1074,3 +1074,11 @@ main:has(.field-bar) .content .job-card > .job-map-btn {
 .floor-plan .fp-compass { font-size: 20px; font-weight: 700; fill: #8e1f0b }
 .map-modal .map-key { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; color: #616161; overflow-wrap: anywhere }
 .map-modal .map-key i { flex: none; width: 14px; height: 14px; border-radius: 3px; background: #e51c00 }
+
+/* Bigger, easier-to-see chevron on job cards */
+main:has(.field-bar) .content .job-card > .job-toggle { grid-template-columns: 20px minmax(0, 1fr) auto }
+.job-card .job-chevron { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; font-size: 22px; line-height: 1; color: #616161 }
+@media (max-width: 360px) {
+  main:has(.field-bar) .content .job-card > .job-toggle { grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px 10px }
+  .job-card .job-chevron { width: 18px; font-size: 20px }
+}
