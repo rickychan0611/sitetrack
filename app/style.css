@@ -1112,3 +1112,30 @@ main:has(.field-bar) .content .job-card .job-notes-head .note-btn.wide { min-hei
 .job-card .job-notes li .note-file { justify-self: start; max-width: 100% }
 .job-card .job-notes li .note-file.img img { width: 160px; max-width: 100%; height: 120px }
 @media (max-width: 360px) { .job-card .job-callouts { padding-left: 16px } }
+
+/* Compact notes box */
+.job-card .job-notes { gap: 4px; padding: 8px 12px }
+.job-card .job-notes-head > b { font-size: 13px }
+main:has(.field-bar) .content .job-card .job-notes-head .note-btn.wide { min-height: 36px; padding: 0 10px; font-size: 13px }
+.job-card .job-notes ul { gap: 0 }
+.job-card .job-notes li { gap: 4px; padding: 6px 0; background: none; border-radius: 0; box-shadow: none; border-top: 1px solid #d6e8fb }
+.job-card .job-notes li.sup { box-shadow: none }
+.job-card .job-notes li.sup b { color: #005bd3 }
+.job-card .job-notes li p { font-size: 13px; line-height: 18px }
+.job-card .job-notes li p b { font-weight: 650 }
+.job-card .job-notes li p small { margin-right: 4px; font-size: 12px; color: #616161 }
+.job-card .job-notes li .note-file.img img, .job-card .job-notes li .note-file.img.small img { width: 72px; height: 54px; border-radius: 6px }
+@media (max-width: 480px) { main:has(.field-bar) .content .job-card .job-notes-head .note-btn.wide { min-height: 44px } }
+.job-card .job-notes li { grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: 8px }
+.job-card .job-notes li p { font-weight: 450; color: #1a1a1a }
+.job-card .job-notes li p b { font-weight: 700 }
+.job-card .job-notes li p small { font-weight: 450 }
+/* Notes box is for a fast scan: no white boxes inside, button is a plain link */
+.job-card .job-notes li { display: flex; align-items: flex-start; gap: 8px }
+.job-card .job-notes li p { flex: 0 1 auto; min-width: 0 }
+.job-card .job-notes li .note-file { flex: none }
+main:has(.field-bar) .content .job-card .job-notes-head .note-btn.wide {
+  min-height: 36px; padding: 0 4px; background: none; border: 0; box-shadow: none;
+  color: #005bd3; font-weight: 650; text-decoration: underline; text-underline-offset: 3px }
+main:has(.field-bar) .content .job-card .job-notes-head .note-btn.wide svg { color: #005bd3 }
+@media (max-width: 480px) { main:has(.field-bar) .content .job-card .job-notes-head .note-btn.wide { min-height: 44px } }
