@@ -623,3 +623,13 @@ test("floor plan has every unit, labelled number + section", async () => {
     assert.ok(apart, a.label + " overlaps " + b.label);
   }
 });
+
+test("map shows the whole section when a job has no unit", async () => {
+  const { mapTarget } = await import("../lib/floorplan.mjs");
+  assert.deepEqual(mapTarget({ unit: "615" }).endings, ["15"]);
+  const sec = mapTarget({ oneDay: true, floor: "6", section: "A" });
+  assert.deepEqual(sec.endings, ["12", "13", "14", "15"]);
+  assert.equal(sec.sub, "Level 6 · 612A, 613A, 614A, 615A");
+  assert.equal(mapTarget({ oneDay: true, floor: "6", section: "" }), null);
+  assert.equal(mapTarget({ common: true, floor: "6" }), null);
+});
