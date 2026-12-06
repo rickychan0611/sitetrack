@@ -111,13 +111,15 @@ test("daily log separates dated assignments from completed jobs and subitems", (
   set(multi, "step", { index: 0, done: true });
   set(open, "supervisorStatus", { state: "Completed", worker: "Sam" });
   const partial = report(s, today);
-  assert.match(partial, /On-site personnel: Alex, Jo\n/);
+  // Sam was named as the worker when the supervisor set Completed, so Sam is credited.
+  assert.match(partial, /On-site personnel: Alex, Jo, Sam\n/);
   assert.match(done(partial), /Entry casing — Fit casing/);
   assert.match(done(partial), /Window sill \(Unit 608\)/);
-  assert.doesNotMatch(done(partial), /Sam|Bypass handle|Baseboard|Finish joints/);
+  assert.match(done(partial), /Window sill \(Unit 608\) · Sam/);
+  assert.doesNotMatch(done(partial), /Bypass handle|Baseboard|Finish joints/);
   // Unfinished assigned work and per-person totals are listed too.
   assert.match(partial, /Not finished\n- Entry casing \(Unit 606\) — 1 of 2 items · Alex\n- Bypass handle \(Unit 607\) — 0 of 1 item · Jo/);
-  assert.match(partial, /By person\n- Alex: 1 job, 0 done · 1 of 2 items\n- Jo: 1 job, 0 done · 0 of 1 items/);
+  assert.match(partial, /By person\n- Alex: 1 job · 0 finished · 1 item done today\n- Jo: 1 job · 0 finished · 0 items done today\n- Sam: 1 job · 1 finished · 1 item done today/);
   set(multi, "step", { index: 1, done: true });
   assert.equal(done(report(s, today)).match(/- Entry casing/g).length, 1);
   assert.doesNotMatch(done(report(s, today)), /Fit casing|Finish joints/);
@@ -380,7 +382,7 @@ test("P0-5: ticking with All or a supervisor status still reports the work done 
   const log = report(s, on);
   assert.doesNotMatch(log, /No completed work recorded/);
   assert.match(log, /1\. Door casing\n- Entry casing \(Unit 606\) · Alex/);
-  assert.match(log, /By person\n- Alex: 1 job, 1 done · 2 of 2 items/);
+  assert.match(log, /By person\n- Alex: 1 job · 1 finished · 2 items done today/);
 });
 
 test("P1-1: due dates, IDs and notes; duplicates warn only for the same person", async () => {
@@ -632,4 +634,16 @@ test("map shows the whole section when a job has no unit", async () => {
   assert.equal(sec.sub, "Level 6 · 612A, 613A, 614A, 615A");
   assert.equal(mapTarget({ oneDay: true, floor: "6", section: "" }), null);
   assert.equal(mapTarget({ common: true, floor: "6" }), null);
+});
+
+test("report credits whoever finished a job, even if it was assigned on an earlier day", () => {
+  const s = seed(true, "UTC", false);
+  const t = s.tasks.find((x) => x.unit);
+  const at = (d) => new Date(d + "T18:00Z");
+  apply(s, { op: "dispatch", id: t.id, when: "2030-06-01", crew: ["Jo"] }, "Alex", true, at("2030-06-01"));
+  t.steps.forEach((_, i) => apply(s, { op: "step", id: t.id, index: i, done: true }, "Jo", false, at("2030-06-02")));
+  const log = report(s, "2030-06-02");
+  assert.match(log, /On-site personnel: Jo\n/);
+  assert.match(log, /\(Unit 606\) · Jo\n/);
+  assert.match(log, /By person\n- Jo: 1 job · 1 finished · 2 items done today/);
 });
