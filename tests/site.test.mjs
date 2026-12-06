@@ -578,3 +578,58 @@ test("Done then Undo puts the ticks back as they were", () => {
   assert.deepEqual(t.steps.map((x) => x.done), before);
   assert.throws(() => apply(s, { op: "setSteps", id: t.id, done: [true] }, "Alex", false, at), /Join this job/);
 });
+
+test("a problem on one item, and notes can be edited", async () => {
+  const { itemProblems, siteJobs } = await import("../lib/site.mjs");
+  const s = seed(true, "UTC", false);
+  const at = new Date("2026-12-05T18:00Z");
+  const t = s.tasks[0]; // Entry casing, Alex
+  t.when = "2026-12-05";
+  apply(s, { op: "itemProblem", id: t.id, index: 1, note: "Area not ready: drywall" }, "Alex", false, at);
+  assert.equal(itemProblems(t).length, 1);
+  assert.equal(status(t), "Assigned"); // the rest of the job can still go ahead
+  apply(s, { op: "step", id: t.id, index: 0, done: true }, "Alex", false, at);
+  assert.match(report(s, "2026-12-05"), /Blocked\n- Entry casing \(Unit 606\) — Finish joints: Area not ready: drywall · Alex/);
+  assert.throws(() => apply(s, { op: "itemProblem", id: t.id, index: 1, note: " " }, "Alex", false, at), /what the problem is/);
+  // Ticking the item done clears its problem.
+  apply(s, { op: "step", id: t.id, index: 1, done: true }, "Alex", false, at);
+  assert.equal(itemProblems(t).length, 0);
+  apply(s, { op: "itemProblem", id: t.id, index: 1, note: "Damaged" }, "Alex", false, at);
+  apply(s, { op: "itemClear", id: t.id, index: 1 }, "Alex", false, at);
+  assert.equal(itemProblems(t).length, 0);
+  // Notes: edit own, supervisor edits any, others can't.
+  apply(s, { op: "addNote", id: t.id, text: "frist note" }, "Alex", false, at);
+  apply(s, { op: "noteEdit", id: t.id, index: 0, text: "first note" }, "Alex", false, at);
+  assert.equal(t.notes[0].text, "first note");
+  assert.throws(() => apply(s, { op: "noteEdit", id: t.id, index: 0, text: "x" }, "Jo", false, at), /Only the person/);
+  apply(s, { op: "noteEdit", id: t.id, index: 0, text: "checked by supervisor" }, "Sam", true, at);
+  assert.equal(t.notes[0].text, "checked by supervisor");
+});
+
+test("floor plan has every unit, labelled number + section", async () => {
+  const { unitInfo, planUnits } = await import("../lib/floorplan.mjs");
+  const units = planUnits(6);
+  assert.equal(units.length, 16);
+  assert.ok(units.some((u) => u.label === "615A"));
+  assert.ok(units.every((u) => /^6\d\d[A-D]$/.test(u.label)));
+  assert.deepEqual(unitInfo("615"), { floor: 6, ending: "15", section: "A", label: "615A" });
+  assert.equal(unitInfo("304").label, "304D");
+  assert.equal(unitInfo("617"), null);
+  assert.equal(unitInfo(""), null);
+  // No two units overlap.
+  for (const a of units) for (const b of units) {
+    if (a === b) continue;
+    const apart = a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+    assert.ok(apart, a.label + " overlaps " + b.label);
+  }
+});
+
+test("map shows the whole section when a job has no unit", async () => {
+  const { mapTarget } = await import("../lib/floorplan.mjs");
+  assert.deepEqual(mapTarget({ unit: "615" }).endings, ["15"]);
+  const sec = mapTarget({ oneDay: true, floor: "6", section: "A" });
+  assert.deepEqual(sec.endings, ["12", "13", "14", "15"]);
+  assert.equal(sec.sub, "Level 6 · 612A, 613A, 614A, 615A");
+  assert.equal(mapTarget({ oneDay: true, floor: "6", section: "" }), null);
+  assert.equal(mapTarget({ common: true, floor: "6" }), null);
+});

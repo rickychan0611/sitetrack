@@ -1024,3 +1024,61 @@ main:has(.field-bar) .content .job-card .quick-done:hover, main:has(.field-bar) 
 @keyframes cheer-pop { 0% { opacity: 0; transform: translate(-50%, 20px) scale(.9) } 12% { opacity: 1; transform: translate(-50%, 0) scale(1.03) } 20% { transform: translate(-50%, 0) scale(1) } 80% { opacity: 1 } 100% { opacity: 0; transform: translate(-50%, 10px) } }
 @keyframes cheer-tick { 0% { transform: scale(.3) } 70% { transform: scale(1.2) } 100% { transform: scale(1) } }
 @media (prefers-reduced-motion: reduce) { .cheer, .cheer-tick { animation: none } }
+
+/* Can't do all: underlined link on the right of the All done row */
+main:has(.field-bar) .content .cant-link, .cant-link { flex: none; min-height: 44px; margin: 0 0 0 auto; padding: 0 4px; font: inherit; font-size: 14px; font-weight: 600; color: #c70a24; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; box-shadow: none; cursor: pointer }
+/* "Problem" link on each item, and a problem shown under the item */
+main:has(.field-bar) .content .steps .step { flex-wrap: wrap }
+main:has(.field-bar) .content .steps .step-check { padding-right: 84px }
+main:has(.field-bar) .content .problem-link, .problem-link { position: absolute; right: 10px; top: 22px; transform: translateY(-50%); min-height: 32px; margin: 0; padding: 0 4px; font: inherit; font-size: 12px; font-weight: 600; color: #c70a24; text-decoration: underline; text-underline-offset: 2px; background: none; border: 0; box-shadow: none; cursor: pointer }
+main:has(.field-bar) .content .steps .step.has-problem .step-check { background: #fff4f4; box-shadow: 0 0 0 2px #e0565b inset }
+.step-problem { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 4px 0 2px; padding: 6px 10px; font-size: 13px; line-height: 18px; color: #8e1f0b; background: #fee9e8; border-radius: 8px; overflow-wrap: anywhere }
+.step-problem small { font-size: 12px; opacity: .8 }
+main:has(.field-bar) .content .step-problem .link-btn { margin: 0 0 0 auto; color: #303030 }
+.items-problem { color: #c70a24; font-weight: 600 }
+/* Notes: edit in place */
+.note-edit { display: grid; gap: 8px }
+.note-edit textarea { width: 100%; box-sizing: border-box; padding: 8px 12px; font: inherit; font-size: 16px; border: 1px solid #8a8a8a; border-radius: 8px }
+.note-edit-actions { display: flex; justify-content: flex-end; gap: 8px }
+main:has(.field-bar) .content .note-edit-actions button, .note-edit-actions button { margin: 0; min-height: 36px; padding: 0 12px }
+.note-meta .link-btn { margin: 0 }
+main:has(.field-bar) .content .steps .step .problem-link { position: absolute; left: auto; right: 10px; top: 22px; width: auto; min-height: 32px; height: auto; margin: 0; padding: 0 4px; display: inline-flex; align-items: center; background: none; box-shadow: none; border: 0; color: #c70a24; font-size: 12px; font-weight: 600; text-decoration: underline }
+main:has(.field-bar) .content .steps .step .problem-link:hover { background: none; color: #8e1f0b }
+main:has(.field-bar) .content .steps .step .step-problem .link-btn { width: auto; min-height: 32px; margin: 0 0 0 auto; padding: 0 4px; background: none; box-shadow: none; border: 0; color: #303030; font-size: 13px; font-weight: 600; text-decoration: underline }
+
+/* ===== Unit floor plan: Map button under the unit number + pop-up ===== */
+main:has(.field-bar) .content article.job-card { position: relative }
+.job-card .job-toggle.has-map .job-unit { align-self: start; display: grid; justify-items: end; gap: 4px }
+.job-card .job-unit-num { display: block }
+.job-map-space { display: block; width: 64px; height: 44px }
+main:has(.field-bar) .content .job-card > .job-map-btn {
+  position: absolute; top: 48px; right: 16px; z-index: 1;
+  display: flex; align-items: center; justify-content: flex-end;
+  min-width: 64px; min-height: 44px; height: 44px; margin: 0; padding: 0;
+  background: transparent; border: 0; box-shadow: none; cursor: pointer; color: #303030 }
+.job-map-btn > span {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px;
+  font-size: 12px; line-height: 16px; font-weight: 650; border-radius: 999px;
+  background: #fff; box-shadow: 0 0 0 1px #d4d4d4 inset }
+.job-map-btn:hover > span, .job-map-btn:focus-visible > span { background: #f3f3f3 }
+.job-map-btn svg { color: #e51c00; flex: none }
+@media (max-width: 360px) {
+  main:has(.field-bar) .content .job-card > .job-map-btn { top: 44px }
+}
+.map-modal .map-body { display: grid; gap: 8px; padding: 12px 16px 16px }
+.map-modal .floor-plan { display: block; width: 100%; height: auto; max-height: calc(100dvh - 170px); border-radius: 8px; box-shadow: 0 0 0 1px #e3e3e3 }
+.floor-plan text { text-anchor: middle; dominant-baseline: central; font-family: inherit }
+.floor-plan .fp-label { font-size: 22px; font-weight: 700; fill: #303030 }
+.floor-plan .fp-label.on { fill: #fff; font-size: 26px }
+.floor-plan .fp-other { font-size: 14px; fill: #8a8a8a }
+.floor-plan .fp-compass { font-size: 20px; font-weight: 700; fill: #8e1f0b }
+.map-modal .map-key { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; color: #616161; overflow-wrap: anywhere }
+.map-modal .map-key i { flex: none; width: 14px; height: 14px; border-radius: 3px; background: #e51c00 }
+
+/* Bigger, easier-to-see chevron on job cards */
+main:has(.field-bar) .content .job-card > .job-toggle { grid-template-columns: 20px minmax(0, 1fr) auto }
+.job-card .job-chevron { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; font-size: 22px; line-height: 1; color: #616161 }
+@media (max-width: 360px) {
+  main:has(.field-bar) .content .job-card > .job-toggle { grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px 10px }
+  .job-card .job-chevron { width: 18px; font-size: 20px }
+}
