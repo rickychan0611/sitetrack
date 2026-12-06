@@ -364,7 +364,7 @@ function Job({ t, actor, act }) {
               <section className="job-notes" aria-label="Notes">
                 <div className="job-notes-head">
                   <b><NoteIcon /> Notes</b>
-                  <NotesButton t={t} act={act} actor={actor} title={t.title} label="Notes & files" />
+                  <NotesButton t={t} act={act} actor={actor} title={t.title} label="Add note and files" noCount />
                 </div>
                 <ul>
                   {notes.map((n, i) => (
@@ -382,7 +382,7 @@ function Job({ t, actor, act }) {
       {open && <div className="job-body">
       {t.location && <p>{t.location}</p>}
       {!t.notes?.length && <div className="job-tools">
-        <NotesButton t={t} act={act} actor={actor} title={t.title} label="Notes & files" />
+        <NotesButton t={t} act={act} actor={actor} title={t.title} label="Add note and files" noCount />
       </div>}
       {late && (
         <p className="carried">
@@ -1290,14 +1290,14 @@ const NoteIcon = () => (
     <path fill="currentColor" d="M5 3h10a2 2 0 0 1 2 2v7.6a2 2 0 0 1-.6 1.4l-3 3a2 2 0 0 1-1.4.6H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm0 2v10h6v-2a2 2 0 0 1 2-2h2V5H5Zm2 2h6v1.5H7V7Zm0 3h4v1.5H7V10Z" />
   </svg>
 );
-function NotesButton({ t, scope, act, actor, admin, title, label }) {
+function NotesButton({ t, scope, act, actor, admin, title, label, noCount }) {
   const [open, setOpen] = useState(false);
   const n = t?.notes?.length || 0;
   return (
     <>
       <button type="button" className={"note-btn" + (n ? " has" : "") + (label ? " wide" : "")} aria-label={(n ? n + " notes. " : "") + "Notes and files for " + title}
         title="Notes & files" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(true); }}>
-        <NoteIcon />{label ? <span>{label}{n ? " (" + n + ")" : ""}</span> : n > 0 && <span className="note-count">{n}</span>}
+        <NoteIcon />{label ? <span>{label}{n && !noCount ? " (" + n + ")" : ""}</span> : n > 0 && <span className="note-count">{n}</span>}
       </button>
       {open && typeof document !== "undefined" && createPortal(
         <NotesModal t={t} scope={scope} act={act} actor={actor} admin={admin} title={title} close={() => setOpen(false)} />, document.body)}
