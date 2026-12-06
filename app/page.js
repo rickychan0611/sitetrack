@@ -3075,7 +3075,6 @@ export default function Page() {
                 <UpkeepCard s={s} on={selectedDay} actor={actor} admin={data.admin} act={act} />
                 <section className="report-card report-follow" aria-label="Follow-up">
                   <h2>Blocked, not finished &amp; by person</h2>
-                  <p className="report-hint">For you to follow up. Not included in Copy or Share.</p>
                   {parts.followUp
                     ? <pre translate="no">{parts.followUp.split("\n").slice(2).join("\n")}</pre>
                     : <p className="empty">Nothing blocked or unfinished, and nobody assigned this day.</p>}
