@@ -453,11 +453,6 @@ function Job({ t, actor, act, due }) {
           </div>
         ))}
       </div>
-      {!mine && (
-        <button onClick={() => act({ op: "join", id: t.id })}>
-          {t.crew.length ? "Join as helper" : "Claim job"}
-        </button>
-      )}
       {mine && (t.block
         ? <button type="button" className="cant-clear" onClick={() => act({ op: "resolve", id: t.id })}>Can do it now</button>
         : null)}
