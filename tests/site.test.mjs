@@ -683,3 +683,19 @@ test("due dates are set per section and apply to every job in it", async () => {
   apply(s, { op: "sectionDue", floor: fl, section: sec, due: "" }, "Alex", true, at);
   assert.equal(dueOf(s, t), "");
 });
+
+test("overview schedule lines are short and join sections", async () => {
+  const { scheduleLines } = await import("../lib/site.mjs");
+  const s = seed(true, "UTC", false);
+  s.schedules = {
+    "6/A/Door casing": { start: "2030-06-01", end: "2030-06-04" },
+    "6/B/Door casing": { start: "2030-06-01", end: "2030-06-04" },
+    "5/C/Baseboard": { start: "2030-06-01", end: "2030-06-07" },
+    "4/D/Baseboard": { start: "2030-06-01", end: "2030-06-20" },
+  };
+  const out = scheduleLines(s, "2030-06-06");
+  assert.deepEqual(out.overdue, ["6/A/B/Door casing - Jun 4"]);
+  assert.deepEqual(out.soon, ["5/C/Baseboard - Jun 7"]);
+  assert.equal(out.all.length, 3);
+  assert.match(out.all.at(-1), /^4\/D\/Baseboard - Jun 20/);
+});

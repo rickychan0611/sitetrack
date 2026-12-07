@@ -33,6 +33,7 @@ import {
   bathHwOf,
   reportParts,
   dueOf,
+  scheduleLines,
   shiftDay,
   formatSiteDay,
   taskStatuses,
@@ -44,11 +45,10 @@ import {
   itemProblems,
   assignedOn,
 } from "../lib/site.mjs";
-const tabs = ["Today", "Overview", "Board", "Materials", "Dispatch", "Report", "Supervisor"];
+const tabs = ["Today", "Overview", "Materials", "Dispatch", "Report", "Supervisor"];
 const menuLabels = {
   Today: "My jobs for today",
   Overview: "Site overview",
-  Board: "Site status",
   Materials: "Materials and room type",
   Dispatch: "Who is doing what today",
   Report: "Send today’s report",
@@ -2271,6 +2271,23 @@ function DaySummary({ s, on, today, act }) {
 // Site overview: the whole site in one table, with filter buttons. Supervisors
 // (controls unlocked) can change any job's status straight from the list.
 const OV_STATES = ["Not started", "Unassigned", "Assigned", "In progress", "Blocked", "Fix needed", "Completed"];
+// Late trade schedules at the top of the overview; the full list behind one link.
+function ScheduleBox({ s, today }) {
+  const [all, setAll] = useState(false);
+  const { overdue, soon, all: every } = scheduleLines(s, today);
+  if (!every.length) return null;
+  const late = overdue.length || soon.length;
+  return (
+    <section className={"sched-box" + (late ? " late" : "")} aria-label="Schedules">
+      {overdue.length > 0 && <div className="sched-group overdue"><b>Overdue:</b>{overdue.map((x) => <span key={x}>{x}</span>)}</div>}
+      {soon.length > 0 && <div className="sched-group soon"><b>Due soon:</b>{soon.map((x) => <span key={x}>{x}</span>)}</div>}
+      <button type="button" className="link-btn" aria-expanded={all} onClick={() => setAll(!all)}>
+        {all ? "Hide schedules" : "See all schedules (" + every.length + ")"}
+      </button>
+      {all && <div className="sched-group">{every.map((x) => <span key={x}>{x}</span>)}</div>}
+    </section>
+  );
+}
 function Overview({ s, act, admin, today }) {
   const [state, setState] = useState("");
   const [lv, setLv] = useState("");
@@ -2299,6 +2316,7 @@ function Overview({ s, act, admin, today }) {
       {items && s.tasks.find((x) => x.id === items) && (
         <ItemsSheet task={s.tasks.find((x) => x.id === items)} staff={s.staff} act={act} close={() => setItems(null)} />
       )}
+      <ScheduleBox s={s} today={today} />
       <p className="ov-help">Tap a number to show those jobs. Tap again to show all.</p>
       <div className="ov-chips" role="group" aria-label="Status filter">
         {chip("All", all.length, !state && !fixed, () => { setState(""); setFixed(false); })}
@@ -2443,7 +2461,7 @@ function StaffList({ staff, tasks, actor, act }) {
   );
 }
 const matchAll = () => true;
-// Filter used by Site status and Supervisor controls.
+// Filter used by Supervisor controls.
 const matcher = (text) => {
   const q = text.trim().toLowerCase();
   return (t) =>
@@ -2733,7 +2751,6 @@ export default function Page() {
     [reportDay, setReportDay] = useState(""),
     [workDay, setWorkDay] = useState(""),
     [copyFeedback, setCopyFeedback] = useState(null),
-    [filter, F] = useState(""),
     [msg, M] = useState(""),
     [busy, B] = useState(false);
   const dataRef = useRef(null),
@@ -2774,7 +2791,11 @@ export default function Page() {
   }, []);
   useEffect(() => {
     const read = () => {
-      const k = tabs.find((x) => "#" + x.toLowerCase() === location.hash.toLowerCase());
+      // The old Site status page (#board) now opens Site overview.
+      const old = location.hash.toLowerCase() === "#board";
+      if (old) try { history.replaceState(null, "", "#overview"); } catch {}
+      const h = old ? "#overview" : location.hash.toLowerCase();
+      const k = tabs.find((x) => "#" + x.toLowerCase() === h);
       setTab(k || "Today");
     };
     read();
@@ -2893,7 +2914,6 @@ export default function Page() {
   const past = tab === "Today" && s && viewDay !== today ? workOn(s, who, viewDay) : [];
   const parts = tab === "Report" && s ? reportParts(s, selectedDay) : { done: "", followUp: "" };
   const dailyLog = parts.done;
-  const match = matcher(filter);
   return (
     !data ? (
       <main className="loading" aria-busy="true" aria-label="Loading">
@@ -3011,29 +3031,6 @@ export default function Page() {
               <div className="site-status materials">
                 <Takeoff s={s} admin={data.admin} act={act} open />
               </div>
-            )}
-            {tab === "Board" && (
-              <>
-                <Field label="Filter board">
-                  <input
-                    placeholder="Unit, level, section, trade, person or status"
-                    value={filter}
-                    onChange={(e) => F(e.target.value)}
-                  />
-                </Field>
-                {Object.keys(s.schedules).length > 0 && <p className="sched-head">Trade schedules (planning dates)</p>}
-                {Object.entries(s.schedules).map(([k, v]) => (
-                  <p key={k} className="sched-line">
-                    {(([f, sec, c]) => "Level " + f + " · " + (sec ? "Section " + sec : "common areas") + " · " + c)(k.split("/"))} · {shortDay(v.start)} → {shortDay(v.end)}{" "}
-                    {v.end < today
-                      ? "· Overdue"
-                      : (Date.parse(v.end) - Date.parse(today)) / 86400000 <= 2
-                        ? "· Due soon"
-                        : ""}
-                  </p>
-                ))}
-                <SiteStatus s={s} admin={data.admin} act={act} actor={actor} jobs={jobs} match={match} filterText={filter} card={card} filtering={!!filter.trim()} />
-              </>
             )}
             {tab === "Dispatch" && (
               <>

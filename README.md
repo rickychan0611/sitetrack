@@ -19,7 +19,7 @@ Open http://127.0.0.1:3000. Select Alex. The Supervisor tab displays the local d
 
 ## First shift
 
-Open Board to claim or join jobs. Open Today for the selected person's dated list. A person can change only their own participation, and only participants can change steps or blockers. Switch name changes attribution. Supervisors set the crew and date together under Assign work. The project access key opens a managed site once per device. Name selection is attribution, while the independent supervisor key unlocks management for an hour.
+Open Site overview to see every job. Open Today for the selected person's dated list. A person can change only their own participation, and only participants can change steps or blockers. Switch name changes attribution. Supervisors set the crew and date together under Assign work. The project access key opens a managed site once per device. Name selection is attribution, while the independent supervisor key unlocks management for an hour.
 
 Today opens on the current day. Tap ← to look back at earlier days: each card shows what was assigned to you and how far it got by the end of that day. Tap → to come forward again (it stops at today).
 
