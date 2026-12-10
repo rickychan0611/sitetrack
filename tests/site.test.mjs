@@ -774,8 +774,14 @@ test("unfinished jobs pick up room type changes on load, keeping ticks; bathroom
   const hand = mk("Door casing", ["Fit casing", "Finish joints"]);
   upgrade(s);
   assert.deepEqual(hw.steps.map((x) => x.label), unitSteps("204", "Door hardware", specsOf(s)));
-  assert.ok(hw.steps.find((x) => x.label === "Passage lock · Guest bedroom door ×2").done);
-  assert.ok(hw.steps.find((x) => x.label === "Privacy lock · Bathroom door ×2"));
+  assert.ok(hw.steps.find((x) => x.label === "Passage lock · Guest bedroom door 1").done);
+  assert.ok(!hw.steps.find((x) => x.label === "Passage lock · Guest bedroom door 2").done);
+  assert.ok(hw.steps.find((x) => x.label === "Privacy lock · Bathroom door 2"));
+  // An older "×2" item becomes one item per door, keeping its tick.
+  const old = mk("Door casing", unitSteps("204", "Door casing", specsOf(s)).flatMap((x) => (/ [12]$/.test(x) ? (/ 1$/.test(x) ? [x.replace(/ 1$/, " ×2")] : []) : [x])), [3]);
+  upgrade(s);
+  assert.deepEqual(old.steps.map((x) => x.label), unitSteps("204", "Door casing", specsOf(s)));
+  assert.ok(old.steps.find((x) => x.label === "Bathroom door 1").done && old.steps.find((x) => x.label === "Bathroom door 2").done);
   assert.deepEqual(inst.steps.map((x) => x.label), ["Master bedroom door", "Guest bedroom door 1", "Guest bedroom door 2", "Bathroom door 1", "Bathroom door 2", "Double swing door (laundry)"]);
   assert.equal(inst.steps[1].done, true);
   assert.equal(inst.steps[2].done, false);
