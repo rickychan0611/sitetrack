@@ -664,6 +664,7 @@ function SpecEditor({ type, spec, admin, act }) {
             value={v.sills}
             onChange={(e) => V({ ...v, sills: e.target.value })}
           />
+          {Number(v.doors?.balcony) > 0 && <small className="field-hint">Windows only. The patio door sill is added for you.</small>}
         </label>
         {admin ? (
           <button className="solid">Save type {type}</button>

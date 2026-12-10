@@ -1161,3 +1161,6 @@ main:has(.field-bar) .content .sched-box.late { background: #fff8f6; border-colo
 .sched-box .sched-group.overdue b { color: #b42318 }
 .sched-box .sched-group.soon b { color: #8a5300 }
 main:has(.field-bar) .content .sched-box .link-btn { justify-self: start; min-height: 44px; margin: 0; padding: 0; font-size: 14px }
+
+/* Small hint under a form field */
+.field-hint { display: block; margin-top: 4px; font-size: 12px; line-height: 16px; color: #616161; overflow-wrap: anywhere }

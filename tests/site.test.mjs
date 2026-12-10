@@ -776,7 +776,7 @@ test("unfinished jobs pick up room type changes on load, keeping ticks; bathroom
   assert.deepEqual(hw.steps.map((x) => x.label), unitSteps("204", "Door hardware", specsOf(s)));
   assert.ok(hw.steps.find((x) => x.label === "Passage lock · Guest bedroom door ×2").done);
   assert.ok(hw.steps.find((x) => x.label === "Privacy lock · Bathroom door ×2"));
-  assert.deepEqual(inst.steps.map((x) => x.label), ["Master bedroom door", "Guest bedroom door 1", "Guest bedroom door 2", "Bathroom door 1", "Bathroom door 2", "Laundry door"]);
+  assert.deepEqual(inst.steps.map((x) => x.label), ["Master bedroom door", "Guest bedroom door 1", "Guest bedroom door 2", "Bathroom door 1", "Bathroom door 2", "Double swing door (laundry)"]);
   assert.equal(inst.steps[1].done, true);
   assert.equal(inst.steps[2].done, false);
   assert.deepEqual(hand.steps.map((x) => x.label), ["Fit casing", "Finish joints"]);
@@ -801,4 +801,16 @@ test("door changes reach unfinished jobs: 602 gains a glass sliding door, 605 lo
   assert.ok(!c605.steps.some((x) => /Glass sliding|Den glass/.test(x.label)));
   assert.equal(g605.category, "Glass sliding door");
   assert.equal(g605.title, "Glass sliding door");
+});
+
+test("room types checked against the Level 6 plan", async () => {
+  const { unitSteps, takeoff } = await import("../lib/site.mjs");
+  assert.deepEqual(unitSteps("605", "Door installation"), ["Master bedroom door", "Guest bedroom door", "Den door", "Bathroom door", "Laundry door"]);
+  assert.ok(unitSteps("605", "Door hardware").includes("Passage lock · Den door"));
+  assert.deepEqual(unitSteps("605", "Glass sliding door"), []);
+  assert.equal(unitSteps("615", "Door installation").filter((x) => /bedroom/.test(x)).length, 3);
+  for (const u of ["612", "604"]) assert.ok(unitSteps(u, "Door installation").includes("Double swing door (laundry)"));
+  assert.ok(unitSteps("602", "Window sill").includes("Patio door sill"));
+  assert.ok(!unitSteps("606", "Window sill").includes("Patio door sill"));
+  assert.equal(takeoff(null, ["602"]).sills, 4);
 });
