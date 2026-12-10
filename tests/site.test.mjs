@@ -751,3 +751,28 @@ test("changing a room type updates the checklist of unfinished jobs, keeping tic
   const other = s.tasks.find((x) => x.unit && x !== t && unitType(x.unit) === type && x.category === "Door casing");
   if (other) assert.ok(!other.steps.some((x) => /Laundry door/.test(x.label)) || other.steps.length > 2);
 });
+
+test("unfinished jobs pick up room type changes on load, keeping ticks; bathrooms use privacy locks", async () => {
+  const { upgrade } = await import("../lib/site.mjs");
+  const s = seed(true, "UTC", false);
+  const mk = (category, labels, done = []) => {
+    const t = { id: "x" + category, unit: "204", kind: "Install", category, title: category, when: "2030-06-01", crew: [], days: {},
+      steps: labels.map((label, i) => ({ label, done: done.includes(i) })) };
+    s.tasks.push(t);
+    return t;
+  };
+  // Made before 204 (F2 Adapt.) had 3 bedrooms and before items showed "×2".
+  const hw = mk("Door hardware", ["Entry lock · Entry door", "Privacy lock · Master bedroom door", "Passage lock · Guest bedroom door",
+    "Passage lock · Bathroom door", "Dummy handle + Laundry lock plate · Laundry door", "Bypass handle set · Bypass closet door",
+    "Deadbolt + Passage lock · Balcony swing door"], [0, 2]);
+  const inst = mk("Door installation", ["Master bedroom door", "Guest bedroom door", "Bathroom door 1", "Bathroom door 2", "Laundry door"], [1]);
+  const hand = mk("Door casing", ["Fit casing", "Finish joints"]);
+  upgrade(s);
+  assert.deepEqual(hw.steps.map((x) => x.label), unitSteps("204", "Door hardware", specsOf(s)));
+  assert.ok(hw.steps.find((x) => x.label === "Passage lock · Guest bedroom door ×2").done);
+  assert.ok(hw.steps.find((x) => x.label === "Privacy lock · Bathroom door ×2"));
+  assert.deepEqual(inst.steps.map((x) => x.label), ["Master bedroom door", "Guest bedroom door 1", "Guest bedroom door 2", "Bathroom door 1", "Bathroom door 2", "Laundry door"]);
+  assert.equal(inst.steps[1].done, true);
+  assert.equal(inst.steps[2].done, false);
+  assert.deepEqual(hand.steps.map((x) => x.label), ["Fit casing", "Finish joints"]);
+});
