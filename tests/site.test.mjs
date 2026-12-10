@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { seed, apply, section, layouts, report, day, status, carried, taskStatuses, workOn } from "../lib/site.mjs";
+import { seed, apply, section, layouts, report, day, status, carried, taskStatuses, workOn, unitType, specsOf, unitSteps } from "../lib/site.mjs";
 // The "completed" part of a daily report: everything before the later sections.
 const done = (log) => log.split(/\n\n\d+\. (?=Not finished|Blocked|Due in|By person|Planned for|Site Cleaning)/)[0];
 test("section suffixes and layout are independent", () => {
@@ -698,4 +698,56 @@ test("overview schedule lines are short and join sections", async () => {
   assert.deepEqual(out.soon, ["5/C/Baseboard - Jun 7"]);
   assert.equal(out.all.length, 3);
   assert.match(out.all.at(-1), /^4\/D\/Baseboard - Jun 20/);
+});
+
+test("a job marked done by mistake, reassigned and finished again shows in that day's report", async () => {
+  const { reportParts } = await import("../lib/site.mjs");
+  const at = (d) => new Date(d + "T18:00Z");
+  // Unit job: marked done yesterday, redone today (cleared, then All done).
+  let s = seed(true, "UTC", false);
+  const t = s.tasks.find((x) => x.unit);
+  apply(s, { op: "dispatch", id: t.id, when: "2030-06-01", crew: ["Jo"] }, "Alex", true, at("2030-06-01"));
+  apply(s, { op: "allSteps", id: t.id, done: true }, "Jo", false, at("2030-06-01"));
+  apply(s, { op: "dispatch", id: t.id, when: "2030-06-02", crew: ["Sam"] }, "Alex", true, at("2030-06-02"));
+  apply(s, { op: "allSteps", id: t.id, done: false }, "Sam", false, at("2030-06-02"));
+  apply(s, { op: "allSteps", id: t.id, done: true }, "Sam", false, at("2030-06-02"));
+  let r = reportParts(s, "2030-06-02");
+  assert.match(r.done, /On-site personnel: Sam\n/);
+  assert.match(r.done, /\(Unit 606\)/);
+  assert.match(r.followUp, /- Sam: 1 job · 1 finished/);
+  // One-day task: supervisor set it back to Assigned, worker finished it.
+  s = seed(true, "UTC", false);
+  apply(s, { op: "oneDay", floor: "6", section: "A", title: "Laundry door fix", when: "2030-06-01", crew: ["Sam"] }, "Alex", true, at("2030-06-01"));
+  const od = s.tasks.at(-1);
+  apply(s, { op: "supervisorStatus", id: od.id, state: "Completed" }, "Alex", true, at("2030-06-01"));
+  apply(s, { op: "supervisorStatus", id: od.id, state: null }, "Alex", true, at("2030-06-02"));
+  apply(s, { op: "allSteps", id: od.id, done: true }, "Sam", false, at("2030-06-02"));
+  r = reportParts(s, "2030-06-02");
+  assert.match(r.done, /Laundry door fix\n- Level 6 · Section A/);
+  // Re-ticking an already-done job without undoing it is not counted again.
+  s = seed(true, "UTC", false);
+  const u = s.tasks.find((x) => x.unit);
+  apply(s, { op: "dispatch", id: u.id, when: "2030-06-01", crew: ["Jo"] }, "Alex", true, at("2030-06-01"));
+  apply(s, { op: "allSteps", id: u.id, done: true }, "Jo", false, at("2030-06-01"));
+  apply(s, { op: "allSteps", id: u.id, done: true }, "Jo", false, at("2030-06-02"));
+  assert.match(reportParts(s, "2030-06-02").done, /No completed work recorded/);
+});
+
+test("changing a room type updates the checklist of unfinished jobs, keeping ticks", () => {
+  const s = seed(true, "UTC", false);
+  const at = new Date("2030-06-02T12:00Z");
+  const t = s.tasks.find((x) => x.unit && x.category === "Door casing");
+  const type = unitType(t.unit);
+  // A checklist made from the room type (hand-made ones are left alone).
+  t.steps = unitSteps(t.unit, "Door casing", specsOf(s)).map((label) => ({ label, done: false }));
+  apply(s, { op: "dispatch", id: t.id, when: "2030-06-02", crew: ["Jo"] }, "Alex", true, at);
+  apply(s, { op: "step", id: t.id, index: 0, done: true }, "Jo", false, at);
+  const first = t.steps[0].label;
+  const sp = specsOf(s)[type];
+  apply(s, { op: "spec", type, doors: { ...sp.doors, laundry: (sp.doors.laundry || 0) + 1 }, sills: sp.sills, baths: sp.baths }, "Alex", true, at);
+  assert.ok(t.steps.some((x) => /Laundry door/.test(x.label)));
+  assert.equal(t.steps.find((x) => x.label === first).done, true);
+  // Hand-made checklists are not touched.
+  const other = s.tasks.find((x) => x.unit && x !== t && unitType(x.unit) === type && x.category === "Door casing");
+  if (other) assert.ok(!other.steps.some((x) => /Laundry door/.test(x.label)) || other.steps.length > 2);
 });
