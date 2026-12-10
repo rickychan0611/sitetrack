@@ -90,7 +90,7 @@ test("all supervisor statuses preserve steps, blockers and crew until automatic 
     apply(s, action, "Alex", true);
     assert.equal(s.events.length, count);
     assert.equal(status(task), state);
-    assert.equal(done(report(s)).includes("- Entry casing"), state === "Completed");
+    assert.equal(done(report(s)).includes("- Unit 606:"), state === "Completed");
     assert.equal(carried(task, "2099-01-01"), false); // nothing carries over
   }
   apply(s, { op: "supervisorStatus", id: task.id, state: null }, "Alex", true);
@@ -113,20 +113,21 @@ test("daily log separates dated assignments from completed jobs and subitems", (
   const partial = report(s, today);
   // Sam was named as the worker when the supervisor set Completed, so Sam is credited.
   assert.match(partial, /On-site personnel: Alex, Jo, Sam\n/);
-  assert.match(done(partial), /Entry casing — Fit casing/);
-  assert.match(done(partial), /Window sill \(Unit 608\)/);
-  assert.match(done(partial), /Window sill \(Unit 608\)$/m);
-  assert.doesNotMatch(done(partial), /Bypass handle|Baseboard|Finish joints/);
+  assert.match(done(partial), /- Unit 606: fit casing \(partly\)/);
+  assert.match(done(partial), /^- Unit 608: .+$/m);
+  assert.doesNotMatch(done(partial), /Unit 608.*partly/);
+  assert.doesNotMatch(done(partial), /Unit 607|Baseboard|finish joints/);
   // Unfinished assigned work and per-person totals are listed too.
   assert.match(partial, /Not finished\n- Entry casing \(Unit 606\) — 1 of 2 items · Alex\n- Bypass handle \(Unit 607\) — 0 of 1 item · Jo/);
   assert.match(partial, /By person\n- Alex: 1 job · 0 finished · 1 item done today\n- Jo: 1 job · 0 finished · 0 items done today\n- Sam: 1 job · 1 finished · 1 item done today/);
   set(multi, "step", { index: 1, done: true });
-  assert.equal(done(report(s, today)).match(/- Entry casing/g).length, 1);
-  assert.doesNotMatch(done(report(s, today)), /Fit casing|Finish joints/);
+  // Finished today: one line for the whole job, no "(partly)".
+  assert.equal(done(report(s, today)).match(/- Unit 606:/g).length, 1);
+  assert.match(done(report(s, today)), /- Unit 606: fit casing, finish joints\n/);
   set(open, "supervisorStatus", { state: "Unassigned" });
   set(multi, "block", { note: "Inspection" });
   assert.match(report(s, today), /No completed work recorded/);
-  assert.match(done(report(s, yesterday)), /Baseboard \(Unit 609\)/);
+  assert.match(done(report(s, yesterday)), /Baseboard\n- Unit 609: /);
 });
 
 test("later crew changes and reopening preserve the prior day's report", () => {
@@ -139,7 +140,7 @@ test("later crew changes and reopening preserve the prior day's report", () => {
   const closed = report(s, "2030-03-10");
   assert.match(closed, /Date: Sun, Mar 10\n/);
   assert.match(closed, /On-site personnel: Alex\n/);
-  assert.match(closed, /- Entry casing \(Unit 606\)/);
+  assert.match(closed, /- Unit 606: /);
   edit("step", {index: 1, done: false}, "2030-03-11T07:01Z");
   edit("dispatch", {when: "2030-03-11", crew: ["Sam"]}, "2030-03-11T07:02Z");
   assert.equal(done(report(s, "2030-03-10")), done(closed));
@@ -386,7 +387,7 @@ test("P0-5: ticking with All or a supervisor status still reports the work done 
   apply(s, { op: "allSteps", id: t.id, done: true }, "Alex", false, new Date(on + "T18:00Z"));
   const log = report(s, on);
   assert.doesNotMatch(log, /No completed work recorded/);
-  assert.match(log, /1\. Door casing\n- Entry casing \(Unit 606\)\n/);
+  assert.match(log, /1\. Door casing\n- Unit 606: fit casing, finish joints\n/);
   assert.match(log, /By person\n- Alex: 1 job · 1 finished · 2 items done today/);
 });
 
@@ -649,7 +650,7 @@ test("report credits whoever finished a job, even if it was assigned on an earli
   t.steps.forEach((_, i) => apply(s, { op: "step", id: t.id, index: i, done: true }, "Jo", false, at("2030-06-02")));
   const log = report(s, "2030-06-02");
   assert.match(log, /On-site personnel: Jo\n/);
-  assert.match(log, /\(Unit 606\)\n/);
+  assert.match(log, /- Unit 606: [^\n]+\n/);
   assert.match(log, /By person\n- Jo: 1 job · 1 finished · 2 items done today/);
 });
 
@@ -663,7 +664,7 @@ test("report splits into work done (with cleaning) and follow-up, with no Planne
   apply(s, { op: "step", id: multi.id, index: 0, done: true }, "Jo", false, at);
   const { done, followUp } = reportParts(s, "2030-06-02");
   assert.match(done, /^Daily Site Progress Report\n/);
-  assert.match(done, /Fit casing/);
+  assert.match(done, /fit casing/);
   assert.match(done, /\d\. Site Cleaning & Maintenance\n- Cleaned saw room\.$/);
   assert.doesNotMatch(done, /Not finished|Blocked|By person|Planned/);
   // Names appear only under On-site personnel, not on the work lines.
@@ -718,7 +719,7 @@ test("a job marked done by mistake, reassigned and finished again shows in that 
   apply(s, { op: "allSteps", id: t.id, done: true }, "Sam", false, at("2030-06-02"));
   let r = reportParts(s, "2030-06-02");
   assert.match(r.done, /On-site personnel: Sam\n/);
-  assert.match(r.done, /\(Unit 606\)/);
+  assert.match(r.done, /- Unit 606: /);
   assert.match(r.followUp, /- Sam: 1 job · 1 finished/);
   // One-day task: supervisor set it back to Assigned, worker finished it.
   s = seed(true, "UTC", false);
@@ -819,4 +820,12 @@ test("room types checked against the Level 6 plan", async () => {
   assert.ok(unitSteps("602", "Window sill").includes("Patio door sill"));
   assert.ok(!unitSteps("606", "Window sill").includes("Patio door sill"));
   assert.equal(takeoff(null, ["602"]).sills, 4);
+});
+
+test("report work lines are one short summary per job", async () => {
+  const { shortItems } = await import("../lib/site.mjs");
+  assert.equal(shortItems(unitSteps("604", "Door hardware")), "entry, bedroom ×3, bathroom ×2, laundry, bypass ×2, patio");
+  assert.equal(shortItems(unitSteps("604", "Bathroom hardware")), "towel bar ×2, towel ring ×2, toilet paper holder ×2, robe hook ×2");
+  assert.equal(shortItems(unitSteps("602", "Window sill")), "sill ×3, patio sill");
+  assert.equal(shortItems(["Privacy lock · Bathroom door 1", "Privacy lock · Bathroom door 2", "Bypass handle set · Bypass closet door 1"]), "bathroom ×2, bypass");
 });
