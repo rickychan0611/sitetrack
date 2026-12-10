@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { seed, apply, section, layouts, report, day, status, carried, taskStatuses, workOn, unitType, specsOf, unitSteps } from "../lib/site.mjs";
+import { seed, apply, section, layouts, report, day, status, carried, taskStatuses, workOn, unitType, unitTypes, specsOf, unitSteps } from "../lib/site.mjs";
 // The "completed" part of a daily report: everything before the later sections.
 const done = (log) => log.split(/\n\n\d+\. (?=Not finished|Blocked|Due in|By person|Planned for|Site Cleaning)/)[0];
 test("section suffixes and layout are independent", () => {
@@ -274,11 +274,16 @@ test("door installation covers interior swing doors only", async () => {
   assert.ok(s.tasks.some((t) => t.unit === "606" && t.category === "Door installation" && t.title === "Door installation"));
 });
 
-test("den glass door is its own category", async () => {
+test("glass sliding door is its own category, in units 02, 03 and 11", async () => {
   const { unitSteps } = await import("../lib/site.mjs");
-  assert.deepEqual(unitSteps("605", "Den glass door"), ["Den glass door"]); // E1 has a den
-  assert.deepEqual(unitSteps("606", "Den glass door"), []);
-  assert.ok(!unitSteps("605", "Door installation").includes("Den glass door"));
+  for (const u of ["602", "603", "611"]) assert.deepEqual(unitSteps(u, "Glass sliding door"), ["Glass sliding door"]);
+  for (const u of ["605", "606", "604"]) assert.deepEqual(unitSteps(u, "Glass sliding door"), []);
+  assert.ok(!unitSteps("602", "Door installation").includes("Glass sliding door"));
+  assert.ok(!unitSteps("602", "Door hardware").some((x) => /Glass sliding/.test(x)));
+  // Patio doors in 02–05 and 11–16; pocket doors in 01 and 06–10.
+  const ends = (f) => Object.keys(unitTypes).filter((e) => f("6" + e).length).sort();
+  assert.deepEqual(ends((u) => unitSteps(u, "Door hardware").filter((x) => /Patio door/.test(x))), ["02", "03", "04", "05", "11", "12", "13", "14", "15", "16"]);
+  assert.deepEqual(ends((u) => unitSteps(u, "Pocket doors")), ["01", "06", "07", "08", "09", "10"]);
 });
 
 test("supervisor assigns and sets status for a whole level, section, category or unit", async () => {
@@ -775,4 +780,25 @@ test("unfinished jobs pick up room type changes on load, keeping ticks; bathroom
   assert.equal(inst.steps[1].done, true);
   assert.equal(inst.steps[2].done, false);
   assert.deepEqual(hand.steps.map((x) => x.label), ["Fit casing", "Finish joints"]);
+});
+
+test("door changes reach unfinished jobs: 602 gains a glass sliding door, 605 loses it, names update", async () => {
+  const { upgrade } = await import("../lib/site.mjs");
+  const s = seed(true, "UTC", false);
+  const mk = (unit, category, labels, done = []) => {
+    const t = { id: unit + category, unit, kind: "Install", category, title: category, when: "2030-06-01", crew: [], days: {},
+      steps: labels.map((label, i) => ({ label, done: done.includes(i) })) };
+    s.tasks.push(t);
+    return t;
+  };
+  const c602 = mk("602", "Door casing", ["Entry door", "Master bedroom door", "Bathroom door", "Laundry door", "Bypass closet door", "Balcony swing door"], [0]);
+  const c605 = mk("605", "Door casing", ["Entry door", "Master bedroom door", "Den glass door", "Bathroom door", "Laundry door", "Bypass closet door", "Balcony swing door"]);
+  const g605 = mk("605", "Den glass door", ["Den glass door"]);
+  upgrade(s);
+  assert.ok(c602.steps.some((x) => x.label === "Glass sliding door"));
+  assert.ok(c602.steps.some((x) => x.label === "Patio door"));
+  assert.equal(c602.steps[0].done, true);
+  assert.ok(!c605.steps.some((x) => /Glass sliding|Den glass/.test(x.label)));
+  assert.equal(g605.category, "Glass sliding door");
+  assert.equal(g605.title, "Glass sliding door");
 });
