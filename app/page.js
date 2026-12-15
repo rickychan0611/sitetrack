@@ -2753,11 +2753,21 @@ export default function Page() {
     waiting = useRef(0);
   const gen = useRef(0),
     pending = useRef(false);
-  async function refresh() {
+  // light: send the version we have, so the server answers "unchanged" with a few
+  // bytes instead of the whole site when nothing changed (keeps database use low).
+  async function refresh(light) {
+    const have = dataRef.current?.body && dataRef.current.rev != null ? dataRef.current.rev : null;
     const n = ++gen.current,
-      r = await fetch("/api/site", { cache: "no-store" }),
+      r = await fetch("/api/site" + (light && have != null ? "?rev=" + have : ""), { cache: "no-store" }),
       j = await r.json();
     if (!r.ok && !j.locked) throw Error("Board unavailable");
+    if (j.unchanged) {
+      if (n === gen.current && dataRef.current && dataRef.current.admin !== j.admin) {
+        // Supervisor access changed elsewhere: get the full copy.
+        return refresh();
+      }
+      return;
+    }
     if (n === gen.current) {
       dataRef.current = j;
       D(j);
@@ -2766,14 +2776,20 @@ export default function Page() {
   useEffect(() => {
     A(localStorage.getItem("installer-name") || "");
     function poll() {
-      if (pending.current) return;
-      refresh().catch(() =>
+      // No checking while the screen is hidden; it checks again as soon as it's back.
+      if (pending.current || document.visibilityState === "hidden") return;
+      refresh(true).catch(() =>
         M("Connection interrupted. Check again before editing."),
       );
     }
     poll();
     const i = setInterval(poll, 4000);
-    return () => clearInterval(i);
+    const back = () => document.visibilityState === "visible" && poll();
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      clearInterval(i);
+      document.removeEventListener("visibilitychange", back);
+    };
   }, []);
   const queue = useRef(Promise.resolve());
   // The open page is kept in the address (e.g. #overview), so a reload stays on it
@@ -2872,11 +2888,20 @@ export default function Page() {
           }),
           j = await r.json();
         if (!r.ok) throw Error(j.error);
-        dataRef.current = { ...dataRef.current, rev: j.rev };
-        // Reload from the server only after the last queued save, so taps don't flicker back.
+        // A save answers with the saved site, so there's nothing to download again.
+        if (j.body) dataRef.current = { ...dataRef.current, rev: j.rev, admin: j.admin, demo: j.demo, saved: j.body };
+        // Show the server's copy only after the last queued save, so taps don't flicker back.
         if (--waiting.current === 0) {
           pending.current = false;
-          await refresh();
+          if (dataRef.current?.saved) {
+            const { saved, ...cur } = dataRef.current;
+            // Taps still waiting to be sent stay on screen; the next check picks up the rest.
+            if (!ticks.current.size) {
+              gen.current++;
+              dataRef.current = { ...cur, body: saved };
+              D(dataRef.current);
+            } else dataRef.current = cur;
+          } else await refresh(); // sign-in, unlock or lock
         }
         M("");
         return true;

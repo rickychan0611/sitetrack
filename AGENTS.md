@@ -46,3 +46,9 @@ These apply to every screen, pop-up and new element. Check them before you finis
 ## Deploying
 - Commit straight to `master` after `npm test` and `npm run build` pass. Vercel deploys `master` to production.
 - No preview deployments: `vercel.json` turns off deploys for every other branch, because each preview made a Neon database branch and the plan allows only 10.
+
+## Database transfer (Neon free plan: 5 GB/month)
+- The whole site is one row (`finishing_site`). Never add code that downloads it repeatedly.
+- Polling uses `GET /api/site?rev=N`: the server checks only the version number and answers `{unchanged:true}` when nothing changed. Keep it that way.
+- Polling pauses while the screen is hidden. Saves (`POST /api/site`) return the saved site, so don't re-download after a save.
+- `lib/store.mjs` keeps the last copy in memory and only reads the row when `rev` changed.
